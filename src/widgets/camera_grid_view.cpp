@@ -1,6 +1,6 @@
-#include "cpmedia/camera/camera_grid_view.h"
+#include "v4l/camera/camera_grid_view.h"
 
-#include "cpmedia/camera/camera_session.h"
+#include "v4l/camera/camera_session.h"
 
 #include <QOpenGLShaderProgram>
 
@@ -24,7 +24,7 @@
 #define GL_TEXTURE_EXTERNAL_OES 0x8D65
 #endif
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 
 namespace {
@@ -498,4 +498,4 @@ void CameraGridView::paintGL()
 }
 
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l

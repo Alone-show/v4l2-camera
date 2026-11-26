@@ -1,4 +1,4 @@
-# CPMedia Camera SDK
+# v4l-cam SDK
 
 Linux 多通道 V4L2 相机采集 C++17 SDK（aarch64 / x86_64）。
 
@@ -9,24 +9,24 @@ SDK 分为两个库：
 
 | 库 | 依赖 | 内容 |
 | --- | --- | --- |
-| `cpmedia-camera-core` | 仅 libc / libstdc++ / pthread | 设备发现、sensor 格式、`VideoSource`、`CameraSession`、`Frame` |
-| `cpmedia-camera-widgets`（可选） | Qt 5 Widgets/OpenGL + core | `CameraGridView` 预览控件、`QtSessionAdapter` |
+| `v4l-cam-core` | 仅 libc / libstdc++ / pthread | 设备发现、sensor 格式、`VideoSource`、`CameraSession`、`Frame` |
+| `v4l-cam-widgets`（可选） | Qt 5 Widgets/OpenGL + core | `CameraGridView` 预览控件、`QtSessionAdapter` |
 
 core 库的公共头文件和链接接口中**不包含任何 Qt 依赖**，因此可以被非 Qt 服务和工具直接使用。
 
 ## 目录结构
 
 ```
-include/cpmedia/camera/   公共头文件
-src/core/                 无 Qt 的 core 实现
-src/widgets/              Qt OpenGL 预览控件
-examples/preview-app/     交互式 8 路预览（CPMediaCameraPreview）
-examples/headless-capture/ 无界面自测 / 帧计数工具
-examples/minimal-core/    最小的 core 使用示例
-tests/                    单元测试和安装树消费者烟测
-cmake/                    package config、Qt5 qmake-query 适配、交叉工具链
-packaging/                pkg-config 和 qmake 集成模板
-archive/                  已退役的 Android / vendor 资产（不参与构建）
+include/v4l/camera/          公共头文件
+src/core/                   无 Qt 的 core 实现
+src/widgets/                Qt OpenGL 预览控件
+examples/preview-app/       交互式 8 路预览（V4lCamPreview）
+examples/headless-capture/  无界面自测 / 帧计数工具
+examples/minimal-core/      最小的 core 使用示例
+tests/                      单元测试和安装树消费者烟测
+cmake/                      package config、Qt5 qmake-query 适配、交叉工具链
+packaging/                  pkg-config 和 qmake 集成模板
+archive/                    已退役的 Android / vendor 资产（不参与构建）
 ```
 
 ## 环境要求
@@ -47,17 +47,17 @@ CSI-2 / D-PHY 等中间实体，直到找到上游 `Sensor`；同时兼容
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j"$(nproc)"
 ctest --test-dir build --output-on-failure
-cmake --install build --prefix /opt/cpmedia-camera
+cmake --install build --prefix /opt/v4l-cam
 ```
 
 常用选项：
 
 | 选项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `CPMEDIA_BUILD_WIDGETS` | `ON` | 构建 `cpmedia-camera-widgets` 和预览程序 |
-| `CPMEDIA_BUILD_EXAMPLES` | `ON` | 构建 `CPMediaCameraPreview`、`cpmedia-headless-capture`、`cpmedia-minimal-core` |
-| `CPMEDIA_BUILD_TESTS` | `ON` | 构建单元测试（交叉编译时自动禁用） |
-| `BUILD_SHARED_LIBS` | `ON` | 构建共享库，SONAME 为 `libcpmedia-camera-*.so.1` |
+| `V4L_CAM_BUILD_WIDGETS` | `ON` | 构建 `v4l-cam-widgets` 和预览程序 |
+| `V4L_CAM_BUILD_EXAMPLES` | `ON` | 构建 `V4lCamPreview`、`v4l-cam-headless-capture`、`v4l-cam-minimal-core` |
+| `V4L_CAM_BUILD_TESTS` | `ON` | 构建单元测试（交叉编译时自动禁用） |
+| `BUILD_SHARED_LIBS` | `ON` | 构建共享库，SONAME 为 `libv4l-cam-*.so.1` |
 
 ### 交叉编译（cpdevice aarch64）
 
@@ -69,24 +69,24 @@ cmake --build build-aarch64 -j"$(nproc)"
 ```
 
 目标 sysroot 中的 Qt 只有 qmake 安装（没有 `Qt5Config.cmake`），因此
-`cmake/FindCpMediaQt5.cmake` 会通过 `qmake -query` 生成 imported targets。
-工具链文件将 `CPMEDIA_QMAKE_HINT` 指向交叉 Qt 的 `qmake`（该文件是 host 可执行文件）。
+`cmake/FindV4lCamQt5.cmake` 会通过 `qmake -query` 生成 imported targets。
+工具链文件将 `V4L_CAM_QMAKE_HINT` 指向交叉 Qt 的 `qmake`（该文件是 host 可执行文件）。
 
 ## 快速开始（仅 core）
 
 ```cpp
-#include <cpmedia/camera/camera_session.h>
+#include <v4l/camera/camera_session.h>
 
-cpmedia::camera::CameraSession session;
+v4l::camera::CameraSession session;
 
-cpmedia::camera::CameraSession::Config config;
+v4l::camera::CameraSession::Config config;
 config.channelCount = 8;
 config.width = 1920;
 config.height = 1080;
-config.bufferMode = cpmedia::camera::BufferMode::Auto;
+config.bufferMode = v4l::camera::BufferMode::Auto;
 session.setConfig(config);
 
-session.setFrameCallback([](int channel, cpmedia::camera::Frame frame) {
+session.setFrameCallback([](int channel, v4l::camera::Frame frame) {
     if (frame.isZeroCopy()) {
         // 在渲染线程中将 frame.dmaBufFd() 导入为 EGLImage
     } else {
@@ -95,9 +95,9 @@ session.setFrameCallback([](int channel, cpmedia::camera::Frame frame) {
     // 最后一个 Frame 句柄释放时，驱动 buffer 自动归还
 });
 
-session.setStateCallback([](int channel, cpmedia::camera::ChannelState state,
-                            const cpmedia::camera::Error &error) {
-    if (state == cpmedia::camera::ChannelState::Error) {
+session.setStateCallback([](int channel, v4l::camera::ChannelState state,
+                            const v4l::camera::Error &error) {
+    if (state == v4l::camera::ChannelState::Error) {
         // channel == -1 表示会话级错误
     }
 });
@@ -110,8 +110,8 @@ session.stop();
 ### 预览控件
 
 ```cpp
-#include <cpmedia/camera/camera_grid_view.h>
-#include <cpmedia/camera/camera_session.h>
+#include <v4l/camera/camera_grid_view.h>
+#include <v4l/camera/camera_session.h>
 
 CameraSession session;
 CameraGridView *view = new CameraGridView(parent);
@@ -144,43 +144,61 @@ view->setSession(&session);
 
 ```sh
 # 交互式 8 路网格（Start/Stop、720p/1080p）
-./build/CPMediaCameraPreview
+./build/V4lCamPreview
 
 # 无界面自测：所有通道达到 --frames 时退出 0，超时退出 2
-./build/CPMediaCameraPreview --autostart --frames 30
-./build/CPMediaCameraPreview --resolution 1080 --autostart --frames 30
-./build/CPMediaCameraPreview --devices /dev/video0,/dev/video1 --autostart --frames 30
+./build/V4lCamPreview --autostart --frames 30
+./build/V4lCamPreview --resolution 1080 --autostart --frames 30
+./build/V4lCamPreview --devices /dev/video0,/dev/video1 --autostart --frames 30
 
 # 无 Qt 的 headless 工具，参数相同
-./build/cpmedia-headless-capture --resolution 1080 --frames 30
+./build/v4l-cam-headless-capture --resolution 1080 --frames 30
 
 # 最小示例：设备发现 + 单路采集
-./build/cpmedia-minimal-core
+./build/v4l-cam-minimal-core
 ```
 
-`CPMediaCameraPreview` 保留原有 CLI、输出行（`TEST_START`、`TEST_OK`、
+`V4lCamPreview` 保留原有 CLI、输出行（`TEST_START`、`TEST_OK`、
 `TEST_TIMEOUT`）和退出码（`0` 成功、`2` 超时、`1` 参数错误）。
 
 ### Rockchip Android 板卡
 
 **打包预览 APK（Qt 5.15.2 Android Kit，JDK 11，Android SDK Platform 31）：**
-在 Qt Creator 重新运行 CMake 后，将 CMake 构建目标选为
-`CPMediaCameraPreview_apk`。这个目标会完成编译和打包，不依赖 Qt Creator 的
-“构建安卓 APK”步骤。如果该步骤仍报 `Product type is not an application`，
-可以关闭它，直接构建以下目标：
+CMake 会为 Qt 5.15 生成 `android_deployment_settings.json`，并把路径导出给
+Qt Creator；同时把 `v4l-cam-core`/`v4l-cam-widgets` 输出到
+`android-build/libs/<abi>`。在 Qt Creator 中选中 `V4lCamPreview` run
+configuration 后直接 Build，内置的“Build Android APK”步骤即可生成 APK。
+APK 步骤里的 “Android build platform SDK” 需选择 `android-31`。
+
+产物位于对应构建目录：
 
 ```sh
-cmake --build build/Qt_5_15_2_for_Android_Multi_Abi-Debug --target CPMediaCameraPreview_apk
+build/<Kit 构建目录>/android-build/build/outputs/apk/debug/android-build-debug.apk
 ```
 
-产物位于对应构建目录的 `preview-apk/CPMediaCameraPreview-debug.apk`；
-每次打包使用当前 Kit 配置的 `ANDROID_ABI`。
+也可以不经过 Qt Creator 的 APK 步骤，直接构建标准 `apk` target 或项目自带的
+`V4lCamPreview_apk` target：
 
-在提供 `/system/xbin/su` 且允许应用调用它的 SPRING2_MIX 调试固件上，
-可在 Qt Creator 的 CMake 配置中设置 `CPMEDIA_ANDROID_DEBUG_MEDIA_CTL_SU=ON`。
-此选项默认关闭，仅在 Android Debug 构建生效。它只用固件现有的 `su` 运行
+```sh
+cmake --build build/Qt_5_15_2_for_Android_Multi_Abi-Debug --target apk
+cmake --build build/Qt_5_15_2_for_Android_Multi_Abi-Debug --target V4lCamPreview_apk
+```
+
+`apk` 的产物在 `<build>/android-build/build/outputs/apk/debug/`；
+`V4lCamPreview_apk` 的产物在 `<build>/preview-apk/V4lCamPreview-debug.apk`。
+两者都使用当前 Kit 配置的 `ANDROID_ABI`。
+
+如果 Qt Creator 仍报 `Product type is not an application`，先确认重新 Configure
+后 `CMakeCache.txt` 里有 `ANDROID_DEPLOYMENT_SETTINGS_FILE`，并且 run
+configuration 选的是 `V4lCamPreview`；也可以用上面的 `V4lCamPreview_apk`
+target 绕过 Qt Creator 的 APK 步骤。
+
+Android 构建固定使用固件提供的 `/system/xbin/su` 运行 `/vendor/bin/media-ctl`
+（即 `su 0 media-ctl ...`），Debug/Release 均如此，不再需要 CMake 开关。
+前提是固件存在该 `su` 且允许本应用调用；它只用固件现有的 `su` 运行
 `media-ctl`，不会修改设备节点权限，也不会让 APK 的主进程以 root 运行。
-发布版本应通过固件提供的摄像头服务访问受限节点。
+若板卡没有可用的 `su`，需要自行预配置流水线并将 `configureSensorFormat`
+设为 `false`，或修改 `src/core/media_ctl_platform.h` 去掉 `su` 包装。
 
 Android 构建的 V4L2 core 使用设备上的 `/vendor/bin/media-ctl` 发现拓扑和配置
 上游 pad，沿用拓扑报告的格式名（SPRING2_MIX 上为 `UYVY2X8`），不附加
@@ -192,11 +210,11 @@ Android 构建的 V4L2 core 使用设备上的 `/vendor/bin/media-ctl` 发现拓
 cmake -S . -B build/android-arm64 \
   -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-21 -DANDROID_STL=c++_static \
-  -DCPMEDIA_BUILD_WIDGETS=OFF -DBUILD_SHARED_LIBS=OFF
-cmake --build build/android-arm64 --target cpmedia-headless-capture
-adb push build/android-arm64/cpmedia-headless-capture /data/local/tmp/
-adb shell 'chmod 755 /data/local/tmp/cpmedia-headless-capture'
-adb shell '/data/local/tmp/cpmedia-headless-capture --resolution 720 --frames 30'
+  -DV4L_CAM_BUILD_WIDGETS=OFF -DBUILD_SHARED_LIBS=OFF
+cmake --build build/android-arm64 --target v4l-cam-headless-capture
+adb push build/android-arm64/v4l-cam-headless-capture /data/local/tmp/
+adb shell 'chmod 755 /data/local/tmp/v4l-cam-headless-capture'
+adb shell '/data/local/tmp/v4l-cam-headless-capture --resolution 720 --frames 30'
 ```
 
 在 SPRING2_MIX 上，720p 八路均可出帧；1080p 预期只有 `/dev/video0`–`3`
@@ -204,7 +222,7 @@ adb shell '/data/local/tmp/cpmedia-headless-capture --resolution 720 --frames 30
 时应显式选择这六路：
 
 ```sh
-adb shell '/data/local/tmp/cpmedia-headless-capture --resolution 1080 --frames 30 --devices /dev/video0,/dev/video1,/dev/video2,/dev/video3,/dev/video5,/dev/video6'
+adb shell '/data/local/tmp/v4l-cam-headless-capture --resolution 1080 --frames 30 --devices /dev/video0,/dev/video1,/dev/video2,/dev/video3,/dev/video5,/dev/video6'
 ```
 
 运行进程需要访问 `/dev/media*`、`/dev/v4l-subdev*` 和 `/dev/video*`，
@@ -235,5 +253,5 @@ CMake、pkg-config 和 qmake 集成方式（含可选的 Qt widgets 组件）见
 
 ## 版本
 
-SDK 版本 `1.0.0`（`include/cpmedia/camera/version.h`，SONAME `.so.1`）。
+SDK 版本 `1.0.0`（`include/v4l/camera/version.h`，SONAME `.so.1`）。
 预览程序保留自己的 `2.0.0` 应用版本号。

@@ -1,6 +1,6 @@
-#include "cpmedia/camera/camera_session.h"
-#include "cpmedia/camera/types.h"
-#include "cpmedia/camera/version.h"
+#include "v4l/camera/camera_session.h"
+#include "v4l/camera/types.h"
+#include "v4l/camera/version.h"
 
 #include <atomic>
 #include <chrono>
@@ -32,13 +32,13 @@ struct Options {
 void printUsage(const char *program)
 {
     std::printf(
-        "CPMedia camera headless capture (SDK %s)\n"
+        "V4lCam camera headless capture (SDK %s)\n"
         "Usage: %s [--device <path>]... [--resolution 720|1080] [--frames <count>]\n"
         "  --device, --devices <paths>  Capture node override (repeat or comma separated)\n"
         "  --resolution <720|1080>      Sensor resolution (default 720)\n"
         "  --frames <count>             Frames required on every channel (default 30)\n"
         "Exit codes: 0 success, 2 timeout, 1 bad arguments.\n",
-        cpmedia::camera::versionString(), program);
+        v4l::camera::versionString(), program);
 }
 
 bool parseOptions(int argc, char **argv, Options *options)
@@ -128,18 +128,18 @@ int main(int argc, char **argv)
     std::signal(SIGINT, onSignal);
     std::signal(SIGTERM, onSignal);
 
-    cpmedia::camera::CameraSession session;
-    cpmedia::camera::CameraSession::Config config;
+    v4l::camera::CameraSession session;
+    v4l::camera::CameraSession::Config config;
     config.channelCount = 8;
     config.deviceOverride = options.devices;
     config.width = options.width;
     config.height = options.height;
-    config.bufferMode = cpmedia::camera::BufferMode::Auto;
+    config.bufferMode = v4l::camera::BufferMode::Auto;
     session.setConfig(config);
 
-    session.setStateCallback([](int channel, cpmedia::camera::ChannelState state,
-                                const cpmedia::camera::Error &error) {
-        if (state == cpmedia::camera::ChannelState::Error && !error.message.empty()) {
+    session.setStateCallback([](int channel, v4l::camera::ChannelState state,
+                                const v4l::camera::Error &error) {
+        if (state == v4l::camera::ChannelState::Error && !error.message.empty()) {
             std::fprintf(stderr, "channel %d: %s\n", channel, error.message.c_str());
         }
     });

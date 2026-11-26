@@ -10,7 +10,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 namespace detail {
 
@@ -186,4 +186,4 @@ ProcessResult runProcess(const std::vector<std::string> &argv, int timeoutMs)
 
 } // namespace detail
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l

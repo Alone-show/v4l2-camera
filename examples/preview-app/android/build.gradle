@@ -24,7 +24,7 @@ android {
     compileSdkVersion 31
 
     defaultConfig {
-        applicationId 'com.cpmedia.camerapreview'
+        applicationId 'com.v4l.camerapreview'
         minSdkVersion 21
         targetSdkVersion 30
     }

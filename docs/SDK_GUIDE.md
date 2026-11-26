@@ -1,4 +1,4 @@
-# CPMedia Camera SDK 开发者文档
+# v4l-cam SDK 开发者文档
 
 - SDK 版本：1.0.0
 - 适用平台：Linux V4L2（aarch64 / x86_64）
@@ -10,7 +10,7 @@
 
 ## 1. 概述
 
-CPMedia Camera SDK 提供多通道 V4L2 相机采集能力：
+v4l-cam SDK 提供多通道 V4L2 相机采集能力：
 
 - 自动发现 `/dev/video*` 采集节点，并通过 media controller 拓扑解析上游 sensor。
 - 通过 `media-ctl` 配置 sensor 的 mbus 格式，支持多通道共享同一 sensor 时按 pad 去重。
@@ -23,8 +23,8 @@ CPMedia Camera SDK 提供多通道 V4L2 相机采集能力：
 
 | 模块 | 库 | Qt 依赖 | 用途 |
 | --- | --- | --- | --- |
-| Core | `libcpmedia-camera-core.so` | 无 | 设备发现、sensor 配置、抓流、Session |
-| Widgets | `libcpmedia-camera-widgets.so` | Qt5 Widgets/OpenGL | 预览控件、Qt 线程适配 |
+| Core | `libv4l-cam-core.so` | 无 | 设备发现、sensor 配置、抓流、Session |
+| Widgets | `libv4l-cam-widgets.so` | Qt5 Widgets/OpenGL | 预览控件、Qt 线程适配 |
 
 ### 1.2 不包含的能力
 
@@ -59,7 +59,7 @@ CPMedia Camera SDK 提供多通道 V4L2 相机采集能力：
 ```sh
 cmake -S . -B build \
   -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_INSTALL_PREFIX=/opt/cpmedia-camera
+  -DCMAKE_INSTALL_PREFIX=/opt/v4l-cam
 
 cmake --build build -j"$(nproc)"
 ctest --test-dir build --output-on-failure
@@ -82,38 +82,38 @@ cmake --build build-aarch64 -j"$(nproc)"
 | --- | --- |
 | `CPDEVICE_CROSS_ROOT` | 交叉工具链根目录 |
 | `CPDEVICE_SYSROOT` | 目标 sysroot |
-| `CPMEDIA_QMAKE_HINT` | 目标 Qt 的 qmake 路径（用于查找 Qt5） |
+| `V4L_CAM_QMAKE_HINT` | 目标 Qt 的 qmake 路径（用于查找 Qt5） |
 
 目标 sysroot 的 Qt 只有 qmake 安装、没有 `Qt5Config.cmake` 时，SDK 会通过
-`cmake/FindCpMediaQt5.cmake` 调用 `qmake -query` 自动生成 imported targets，
+`cmake/FindV4lCamQt5.cmake` 调用 `qmake -query` 自动生成 imported targets，
 无需修改厂商 sysroot。
 
 ### 3.3 CMake 选项
 
 | 选项 | 默认 | 说明 |
 | --- | --- | --- |
-| `CPMEDIA_BUILD_WIDGETS` | `ON` | 构建 Qt 预览控件与预览示例 |
-| `CPMEDIA_BUILD_EXAMPLES` | `ON` | 构建 3 个示例程序 |
-| `CPMEDIA_BUILD_TESTS` | `ON` | 构建单元测试（交叉编译时自动跳过） |
+| `V4L_CAM_BUILD_WIDGETS` | `ON` | 构建 Qt 预览控件与预览示例 |
+| `V4L_CAM_BUILD_EXAMPLES` | `ON` | 构建 3 个示例程序 |
+| `V4L_CAM_BUILD_TESTS` | `ON` | 构建单元测试（交叉编译时自动跳过） |
 | `BUILD_SHARED_LIBS` | `ON` | 构建共享库；关闭则构建静态库 |
 
 ### 3.4 安装产物
 
 ```text
-<prefix>/include/cpmedia/camera/*.h
-<prefix>/lib/libcpmedia-camera-core.so.1.0.0
-<prefix>/lib/libcpmedia-camera-widgets.so.1.0.0
-<prefix>/lib/cmake/CpMediaCamera/CpMediaCameraConfig.cmake
-<prefix>/lib/cmake/CpMediaCamera/CpMediaCameraTargets.cmake
-<prefix>/lib/pkgconfig/cpmedia-camera-core.pc
-<prefix>/lib/pkgconfig/cpmedia-camera-widgets.pc
-<prefix>/lib/cpmedia-camera.pri
+<prefix>/include/v4l/camera/*.h
+<prefix>/lib/libv4l-cam-core.so.1.0.0
+<prefix>/lib/libv4l-cam-widgets.so.1.0.0
+<prefix>/lib/cmake/V4lCam/V4lCamConfig.cmake
+<prefix>/lib/cmake/V4lCam/V4lCamTargets.cmake
+<prefix>/lib/pkgconfig/v4l-cam-core.pc
+<prefix>/lib/pkgconfig/v4l-cam-widgets.pc
+<prefix>/lib/v4l-cam.pri
 ```
 
 CMake target：
 
-- `cpmedia::Core`
-- `cpmedia::Widgets`
+- `v4l::Core`
+- `v4l::Widgets`
 
 ---
 
@@ -122,7 +122,7 @@ CMake target：
 ### 4.1 最小 core 程序
 
 ```cpp
-#include <cpmedia/camera/camera_session.h>
+#include <v4l/camera/camera_session.h>
 
 #include <chrono>
 #include <cstdio>
@@ -130,25 +130,25 @@ CMake target：
 
 int main()
 {
-    cpmedia::camera::CameraSession session;
+    v4l::camera::CameraSession session;
 
-    cpmedia::camera::CameraSession::Config config;
+    v4l::camera::CameraSession::Config config;
     config.channelCount = 8;
     config.width = 1280;
     config.height = 720;
-    config.bufferMode = cpmedia::camera::BufferMode::Auto;
+    config.bufferMode = v4l::camera::BufferMode::Auto;
     session.setConfig(config);
 
-    session.setFrameCallback([](int channel, cpmedia::camera::Frame frame) {
+    session.setFrameCallback([](int channel, v4l::camera::Frame frame) {
         // 消费帧；帧句柄析构时自动归还 buffer。
         // 这里仅统计，直接丢弃。
         (void)channel;
         frame.release();
     });
 
-    session.setStateCallback([](int channel, cpmedia::camera::ChannelState state,
-                                const cpmedia::camera::Error &error) {
-        if (state == cpmedia::camera::ChannelState::Error) {
+    session.setStateCallback([](int channel, v4l::camera::ChannelState state,
+                                const v4l::camera::Error &error) {
+        if (state == v4l::camera::ChannelState::Error) {
             std::fprintf(stderr, "channel %d: %s\n", channel, error.message.c_str());
         }
     });
@@ -163,7 +163,7 @@ int main()
     }
 
     for (int ch = 0; ch < session.channelCount(); ++ch) {
-        const cpmedia::camera::ChannelStats stats = session.stats(ch);
+        const v4l::camera::ChannelStats stats = session.stats(ch);
         std::printf("ch=%d dev=%s frames=%d zero_copy=%d\n", ch,
                     session.channelDevice(ch).c_str(), stats.frames, stats.zeroCopy ? 1 : 0);
     }
@@ -176,8 +176,8 @@ int main()
 ### 4.2 Qt 预览窗口
 
 ```cpp
-#include <cpmedia/camera/camera_grid_view.h>
-#include <cpmedia/camera/camera_session.h>
+#include <v4l/camera/camera_grid_view.h>
+#include <v4l/camera/camera_session.h>
 
 #include <QApplication>
 
@@ -185,14 +185,14 @@ int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
 
-    cpmedia::camera::CameraSession session;
-    cpmedia::camera::CameraSession::Config config;
+    v4l::camera::CameraSession session;
+    v4l::camera::CameraSession::Config config;
     config.channelCount = 8;
     config.width = 1280;
     config.height = 720;
     session.setConfig(config);
 
-    cpmedia::camera::CameraGridView view;
+    v4l::camera::CameraGridView view;
     view.setGrid(4, 2);      // 列 × 行
     view.setSession(&session);
     view.resize(1280, 720);
@@ -211,20 +211,20 @@ int main(int argc, char **argv)
 ### 4.3 单通道 `VideoSource`
 
 ```cpp
-#include <cpmedia/camera/device_enumerator.h>
-#include <cpmedia/camera/video_source.h>
+#include <v4l/camera/device_enumerator.h>
+#include <v4l/camera/video_source.h>
 
-auto devices = cpmedia::camera::DeviceEnumerator::enumerate();
+auto devices = v4l::camera::DeviceEnumerator::enumerate();
 
-cpmedia::camera::VideoSource source;
-source.setFrameCallback([](cpmedia::camera::Frame frame) {
+v4l::camera::VideoSource source;
+source.setFrameCallback([](v4l::camera::Frame frame) {
     // frame.data() / frame.dmaBufFd()
 });
-source.setErrorCallback([](const cpmedia::camera::Error &error) {
+source.setErrorCallback([](const v4l::camera::Error &error) {
     // error.code / error.message
 });
 
-cpmedia::camera::CaptureConfig config;
+v4l::camera::CaptureConfig config;
 config.width = 1280;
 config.height = 720;
 source.start(devices.front().videoNode, config);
@@ -275,6 +275,9 @@ source.stop();
 ```text
 media-ctl -d <mediaNode> -V '"<sensorEntity>":<pad> [fmt:<mbus>/<w>x<h> field:none]'
 ```
+
+Android 构建会在命令前加上 `/system/xbin/su 0`，使用固件提供的 `su` 执行
+`/vendor/bin/media-ctl`。
 
 多个 `/dev/video*` 共享同一个 sensor pad 时只配置一次。
 
@@ -426,7 +429,7 @@ void logMessage(LogLevel level, const std::string &message);
 示例：
 
 ```cpp
-cpmedia::camera::setLogSink([](cpmedia::camera::LogLevel level,
+v4l::camera::setLogSink([](v4l::camera::LogLevel level,
                                const std::string &message) {
     // 转发到应用自己的日志系统
 });
@@ -619,7 +622,7 @@ signals:
 #endif
 
 // 在拥有 EGL context 的线程执行
-void drawFrame(const cpmedia::camera::Frame &frame, GLuint texture, EGLDisplay display)
+void drawFrame(const v4l::camera::Frame &frame, GLuint texture, EGLDisplay display)
 {
     if (!frame.isZeroCopy() || frame.dmaBufFd() < 0) {
         return;
@@ -666,7 +669,7 @@ void drawFrame(const cpmedia::camera::Frame &frame, GLuint texture, EGLDisplay d
 ### 7.3 CPU 拷贝模式
 
 ```cpp
-config.bufferMode = cpmedia::camera::BufferMode::Copy;
+config.bufferMode = v4l::camera::BufferMode::Copy;
 ```
 
 - `Frame::data()` 是 packed NV12，`stride == width`。
@@ -694,9 +697,9 @@ session.start();
 
 ```cpp
 session.setStateCallback([&](int channel,
-                             cpmedia::camera::ChannelState state,
-                             const cpmedia::camera::Error &error) {
-    if (state != cpmedia::camera::ChannelState::Error) {
+                             v4l::camera::ChannelState state,
+                             const v4l::camera::Error &error) {
+    if (state != v4l::camera::ChannelState::Error) {
         return;
     }
     if (channel < 0) {
@@ -713,8 +716,8 @@ session.setStateCallback([&](int channel,
 ### 7.6 日志
 
 ```cpp
-cpmedia::camera::setLogSink(
-    [](cpmedia::camera::LogLevel level, const std::string &message) {
+v4l::camera::setLogSink(
+    [](v4l::camera::LogLevel level, const std::string &message) {
         // 自行决定级别过滤和落盘
     });
 ```
@@ -728,52 +731,52 @@ Debug 级别包含设备发现拓扑和 `media-ctl` 命令，适合排障时临�
 ### 8.1 CMake（core）
 
 ```cmake
-find_package(CpMediaCamera 1.0 REQUIRED)
+find_package(V4lCam 1.0 REQUIRED)
 
 add_executable(my_tool main.cpp)
-target_link_libraries(my_tool PRIVATE cpmedia::Core)
+target_link_libraries(my_tool PRIVATE v4l::Core)
 ```
 
 ```sh
-cmake -S . -B build -DCMAKE_PREFIX_PATH=/opt/cpmedia-camera
+cmake -S . -B build -DCMAKE_PREFIX_PATH=/opt/v4l-cam
 ```
 
 ### 8.2 CMake（widgets）
 
 ```cmake
-find_package(CpMediaCamera 1.0 REQUIRED)
+find_package(V4lCam 1.0 REQUIRED)
 find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets)
 
 add_executable(my_app main.cpp)
-target_link_libraries(my_app PRIVATE cpmedia::Widgets Qt5::Widgets)
+target_link_libraries(my_app PRIVATE v4l::Widgets Qt5::Widgets)
 ```
 
 ### 8.3 pkg-config
 
 ```sh
-pkg-config --cflags --libs cpmedia-camera-core
-pkg-config --cflags --libs cpmedia-camera-widgets
+pkg-config --cflags --libs v4l-cam-core
+pkg-config --cflags --libs v4l-cam-widgets
 ```
 
 ### 8.4 qmake
 
 ```pro
 CONFIG += c++17
-include(/opt/cpmedia-camera/lib/cpmedia-camera.pri)
+include(/opt/v4l-cam/lib/v4l-cam.pri)
 
 # 需要预览控件时
-CONFIG += cpmedia_camera_widgets
+CONFIG += v4l_cam_widgets
 ```
 
 ### 8.5 Qt5 没有 CMake 包时
 
 ```cmake
-list(APPEND CMAKE_MODULE_PATH "/opt/cpmedia-camera/lib/cmake/CpMediaCamera")
-include(FindCpMediaQt5)
-cpmedia_find_qt5_via_qmake()
+list(APPEND CMAKE_MODULE_PATH "/opt/v4l-cam/lib/cmake/V4lCam")
+include(FindV4lCamQt5)
+v4l_cam_find_qt5_via_qmake()
 ```
 
-必要时设置 `CPMEDIA_QMAKE_HINT` 指向目标 Qt 的 qmake。
+必要时设置 `V4L_CAM_QMAKE_HINT` 指向目标 Qt 的 qmake。
 
 ---
 
@@ -781,20 +784,20 @@ cpmedia_find_qt5_via_qmake()
 
 | 程序 | 说明 |
 | --- | --- |
-| `CPMediaCameraPreview` | 8 路 Qt 预览，支持 Start/Stop、720p/1080p |
-| `cpmedia-headless-capture` | 无 Qt；可做产线自测，支持设备覆盖和帧数阈值 |
-| `cpmedia-minimal-core` | 最小 core 使用示例：发现 + 单路采集 |
+| `V4lCamPreview` | 8 路 Qt 预览，支持 Start/Stop、720p/1080p |
+| `v4l-cam-headless-capture` | 无 Qt；可做产线自测，支持设备覆盖和帧数阈值 |
+| `v4l-cam-minimal-core` | 最小 core 使用示例：发现 + 单路采集 |
 
-`CPMediaCameraPreview` 保留原有 CLI：
+`V4lCamPreview` 保留原有 CLI：
 
 ```sh
-./CPMediaCameraPreview
-./CPMediaCameraPreview --autostart --frames 30
-./CPMediaCameraPreview --resolution 1080 --autostart --frames 30
-./CPMediaCameraPreview --devices /dev/video0,/dev/video1 --autostart --frames 30
+./V4lCamPreview
+./V4lCamPreview --autostart --frames 30
+./V4lCamPreview --resolution 1080 --autostart --frames 30
+./V4lCamPreview --devices /dev/video0,/dev/video1 --autostart --frames 30
 ```
 
-`cpmedia-headless-capture` 选项：
+`v4l-cam-headless-capture` 选项：
 
 | 选项 | 说明 |
 | --- | --- |
@@ -807,8 +810,8 @@ cpmedia_find_qt5_via_qmake()
 
 | 程序 | 0 | 1 | 2 |
 | --- | --- | --- | --- |
-| `CPMediaCameraPreview` | 成功 | 参数错误 | 超时 |
-| `cpmedia-headless-capture` | 成功 | 参数错误 | 超时 |
+| `V4lCamPreview` | 成功 | 参数错误 | 超时 |
+| `v4l-cam-headless-capture` | 成功 | 参数错误 | 超时 |
 
 ---
 
@@ -821,8 +824,8 @@ cpmedia_find_qt5_via_qmake()
 | 画面纯蓝/纯黑 | 摄像头无信号 | 用 `v4l2-ctl --stream-to` 抓原始帧确认 |
 | 1080p 部分通道 0 帧 | 设备带宽/CSI-2 通道限制 | 降低分辨率或减少通道；用旧版程序做 A/B |
 | `QOpenGLWidget is not supported on this platform` | 使用了 offscreen 平台 | 用真实 X/Wayland 显示运行预览 |
-| 交叉构建找不到 Qt5 | sysroot 无 Qt5 CMake 包 | 使用 SDK 的 toolchain 文件或设置 `CPMEDIA_QMAKE_HINT` |
-| 运行时报 `libcpmedia-camera-core.so.1` 找不到 | 未设置库路径 | 设置 `LD_LIBRARY_PATH` 或安装到系统库目录 |
+| 交叉构建找不到 Qt5 | sysroot 无 Qt5 CMake 包 | 使用 SDK 的 toolchain 文件或设置 `V4L_CAM_QMAKE_HINT` |
+| 运行时报 `libv4l-cam-core.so.1` 找不到 | 未设置库路径 | 设置 `LD_LIBRARY_PATH` 或安装到系统库目录 |
 | `Frame` 回调后再使用 fd 崩溃 | 零拷贝帧跨 `stop()` 持有 | 停止前释放帧；使用拷贝模式或先 `clear()` |
 | 一个通道失败但其他正常 | 设备/链路问题 | 通过 `stats(ch).lastError` 定位 |
 
@@ -830,10 +833,10 @@ cpmedia_find_qt5_via_qmake()
 
 ## 11. 版本与 ABI
 
-- 版本宏：`CPMEDIA_CAMERA_VERSION_MAJOR/MINOR/PATCH`、`CPMEDIA_CAMERA_VERSION_STRING`
-- 运行时：`cpmedia::camera::versionString()`
-- SONAME：`libcpmedia-camera-core.so.1`、`libcpmedia-camera-widgets.so.1`
-- `find_package(CpMediaCamera 1.0)` 使用 `SameMajorVersion` 兼容策略。
+- 版本宏：`V4L_CAM_VERSION_MAJOR/MINOR/PATCH`、`V4L_CAM_VERSION_STRING`
+- 运行时：`v4l::camera::versionString()`
+- SONAME：`libv4l-cam-core.so.1`、`libv4l-cam-widgets.so.1`
+- `find_package(V4lCam 1.0)` 使用 `SameMajorVersion` 兼容策略。
 
 ABI 说明：
 
@@ -852,7 +855,8 @@ ABI 说明：
 1. 采集使用 V4L2；Rockchip Android 板卡的 vendor `media-ctl` 适配见
    [README](../README.md#rockchip-android-板卡)，不支持 Android Camera2。
 2. 仅 NV12、多平面单平面采集。
-3. `media-ctl` 为外部进程依赖；格式配置通常需要 root。
+3. `media-ctl` 为外部进程依赖；格式配置通常需要 root。Android 上通过固件提供的
+   `/system/xbin/su` 执行，缺少 `su` 时发现和配置都会失败。
 4. 每个 `CameraSession` 只支持一个 frame callback。
 5. 零拷贝帧不能跨 `stop()` 使用。
 6. 拷贝模式每帧分配缓冲，未做 buffer pool。

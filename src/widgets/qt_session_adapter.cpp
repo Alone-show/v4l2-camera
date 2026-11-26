@@ -1,11 +1,11 @@
-#include "cpmedia/camera/qt_session_adapter.h"
+#include "v4l/camera/qt_session_adapter.h"
 
-#include "cpmedia/camera/camera_session.h"
+#include "v4l/camera/camera_session.h"
 
 #include <QMetaObject>
 #include <QPointer>
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 
 QtSessionAdapter::QtSessionAdapter(CameraSession *session, QObject *parent)
@@ -48,4 +48,4 @@ QtSessionAdapter::~QtSessionAdapter()
 }
 
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l

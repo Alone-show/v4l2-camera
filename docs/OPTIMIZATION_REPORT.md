@@ -37,7 +37,7 @@
 | `cli/commandlineoptions.*` | 修改 | `--device/--devices`（可重复/逗号分隔）覆盖自动分配；`--resolution` `--frames` `--autostart` |
 | `cli/headlessrunner.cpp` | 修改 | headless 改为「**每路都达标**才成功」；超时打印逐路帧数 |
 | `sensorformatconfigurer.cpp` | 修改 | 修正 fallback mbus 格式名 `UYVY_82X8` → `UYVY8_2X8` |
-| `CPMediaCameraPreview.pro` | 修改 | 源文件列表更新；链接 `-lEGL -lGLESv2` |
+| `V4lCamPreview.pro` | 修改 | 源文件列表更新；链接 `-lEGL -lGLESv2` |
 | `README.md` | 修改 | 8 路说明 + 零拷贝说明 |
 | `OPTIMIZATION.md` | 新增 | 排查方法与优化过程记录 |
 | `OPTIMIZATION_REPORT.md` | 新增 | 本文件 |
@@ -126,16 +126,16 @@ cdf5ae6  docs: 记录 Xorg 优化实测(glamor->exa/RGA, Xorg ~51%->~30%, 保留
 ```sh
 mkdir -p build-linux && cd build-linux
 /home/my/compling/cpdevice-cross/sysroot/usr/lib/qt5/bin/qmake \
-  -spec cpdevice-aarch64-gnu-g++ ../CPMediaCameraPreview.pro
+  -spec cpdevice-aarch64-gnu-g++ ../V4lCamPreview.pro
 make -j"$(nproc)"
 ```
 
 ### 运行
 ```sh
-./CPMediaCameraPreview                                # 8 宫格 GUI
-./CPMediaCameraPreview --autostart --frames 30        # headless 自测
-./CPMediaCameraPreview --resolution 1080 --autostart --frames 30
-./CPMediaCameraPreview --devices /dev/video0,/dev/video1 --autostart --frames 30
+./V4lCamPreview                                # 8 宫格 GUI
+./V4lCamPreview --autostart --frames 30        # headless 自测
+./V4lCamPreview --resolution 1080 --autostart --frames 30
+./V4lCamPreview --devices /dev/video0,/dev/video1 --autostart --frames 30
 ```
 
 ### 回滚 Xorg 配置（设备）

@@ -1,12 +1,12 @@
-#include "cpmedia/camera/version.h"
+#include "v4l/camera/version.h"
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 
 const char *versionString() noexcept
 {
-    return CPMEDIA_CAMERA_VERSION_STRING;
+    return V4L_CAM_VERSION_STRING;
 }
 
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l

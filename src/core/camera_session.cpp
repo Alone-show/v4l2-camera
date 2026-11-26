@@ -1,9 +1,9 @@
-#include "cpmedia/camera/camera_session.h"
+#include "v4l/camera/camera_session.h"
 
-#include "cpmedia/camera/device_enumerator.h"
-#include "cpmedia/camera/log.h"
-#include "cpmedia/camera/sensor_configurator.h"
-#include "cpmedia/camera/video_source.h"
+#include "v4l/camera/device_enumerator.h"
+#include "v4l/camera/log.h"
+#include "v4l/camera/sensor_configurator.h"
+#include "v4l/camera/video_source.h"
 
 #include <algorithm>
 #include <memory>
@@ -12,10 +12,10 @@
 #include <utility>
 #include <vector>
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 
-struct CPMEDIA_CAMERA_HIDDEN CameraSession::Impl {
+struct V4L_CAM_HIDDEN CameraSession::Impl {
     mutable std::mutex lifecycleMutex;
     mutable std::mutex mutex;
 
@@ -450,4 +450,4 @@ void CameraSession::setStateCallback(StateCallback callback)
 }
 
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l

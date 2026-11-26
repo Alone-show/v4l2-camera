@@ -201,7 +201,7 @@ m_frameCallback(m_frameStorage.data(), bytesUsed);
 ```
 
 ```diff
-  CPMediaCameraPreview.pro
+  V4lCamPreview.pro
 -    cameraview.cpp
 +    cameragridview.cpp
 ```
@@ -403,16 +403,16 @@ GUI 下 Xorg 稳定 ~51–55%，**停掉 App 后仅 2.7%** → 完全来自「Ap
 ```sh
 mkdir -p build-linux && cd build-linux
 /home/my/compling/cpdevice-cross/sysroot/usr/lib/qt5/bin/qmake \
-  -spec cpdevice-aarch64-gnu-g++ ../CPMediaCameraPreview.pro
+  -spec cpdevice-aarch64-gnu-g++ ../V4lCamPreview.pro
 make -j"$(nproc)"
 ```
 
 **运行**
 ```sh
-./CPMediaCameraPreview                                  # 8 宫格 GUI
-./CPMediaCameraPreview --autostart --frames 30          # headless 自测
-./CPMediaCameraPreview --resolution 1080 --autostart --frames 30
-./CPMediaCameraPreview --devices /dev/video0,/dev/video1 --autostart --frames 30
+./V4lCamPreview                                  # 8 宫格 GUI
+./V4lCamPreview --autostart --frames 30          # headless 自测
+./V4lCamPreview --resolution 1080 --autostart --frames 30
+./V4lCamPreview --devices /dev/video0,/dev/video1 --autostart --frames 30
 ```
 
 **Xorg 回滚**

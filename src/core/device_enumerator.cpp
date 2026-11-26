@@ -1,6 +1,6 @@
-#include "cpmedia/camera/device_enumerator.h"
+#include "v4l/camera/device_enumerator.h"
 
-#include "cpmedia/camera/log.h"
+#include "v4l/camera/log.h"
 #include "media_ctl_platform.h"
 #include "media_topology_parser.h"
 #include "process.h"
@@ -18,7 +18,7 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 
 namespace {
@@ -124,4 +124,4 @@ std::vector<DeviceInfo> DeviceEnumerator::enumerate()
 }
 
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l

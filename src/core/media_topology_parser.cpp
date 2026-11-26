@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 namespace detail {
 
@@ -237,4 +237,4 @@ bool parseMediaTopologyText(const std::string &text, const std::string &mediaNod
 
 } // namespace detail
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l

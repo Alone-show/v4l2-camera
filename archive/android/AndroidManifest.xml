@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.cpmedia.camerapreview">
+    package="com.v4l.camerapreview">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="30" />
     <uses-permission android:name="android.permission.CAMERA" />
     <application
         android:allowBackup="false"
         android:extractNativeLibs="true"
         android:hardwareAccelerated="true"
-        android:label="CPMedia Camera Preview"
-        android:name="com.cpmedia.camerapreview.CPMediaApplication"
+        android:label="v4l-cam Preview"
+        android:name="com.v4l.camerapreview.V4lCamApplication"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:name="org.qtproject.qt5.android.bindings.QtActivity"
             android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|locale|fontScale|keyboard|keyboardHidden|navigation"
-            android:label="CPMedia Camera Preview"
+            android:label="v4l-cam Preview"
             android:screenOrientation="landscape"
             android:exported="true">
             <intent-filter>

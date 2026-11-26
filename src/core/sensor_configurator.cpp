@@ -1,6 +1,6 @@
-#include "cpmedia/camera/sensor_configurator.h"
+#include "v4l/camera/sensor_configurator.h"
 
-#include "cpmedia/camera/log.h"
+#include "v4l/camera/log.h"
 #include "media_ctl_platform.h"
 #include "process.h"
 
@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 
 namespace {
@@ -115,4 +115,4 @@ bool SensorConfigurator::apply(const std::vector<DeviceInfo> &devices, int width
 }
 
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l

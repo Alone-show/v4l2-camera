@@ -1,4 +1,4 @@
-#include "cpmedia/camera/frame.h"
+#include "v4l/camera/frame.h"
 
 #include "frame_state.h"
 
@@ -23,7 +23,7 @@ void testReferenceCounting()
 {
     int released = 0;
 
-    auto state = std::make_shared<cpmedia::camera::detail::FrameState>();
+    auto state = std::make_shared<v4l::camera::detail::FrameState>();
     state->width = 640;
     state->height = 480;
     state->stride = 640;
@@ -33,8 +33,8 @@ void testReferenceCounting()
     state->generation = 7;
     state->releaseFn = [&released] { ++released; };
 
-    cpmedia::camera::Frame frame = cpmedia::camera::detail::FrameFactory::create(state);
-    cpmedia::camera::Frame copy = frame;
+    v4l::camera::Frame frame = v4l::camera::detail::FrameFactory::create(state);
+    v4l::camera::Frame copy = frame;
     state.reset();
 
     check(frame.isValid(), "frame is valid");
@@ -58,9 +58,9 @@ void testScopeLifetime()
 {
     int released = 0;
     {
-        auto state = std::make_shared<cpmedia::camera::detail::FrameState>();
+        auto state = std::make_shared<v4l::camera::detail::FrameState>();
         state->releaseFn = [&released] { ++released; };
-        cpmedia::camera::Frame frame = cpmedia::camera::detail::FrameFactory::create(state);
+        v4l::camera::Frame frame = v4l::camera::detail::FrameFactory::create(state);
         check(released == 0, "not released while frame is alive");
     }
     check(released == 1, "released when the last handle leaves scope");
@@ -68,7 +68,7 @@ void testScopeLifetime()
 
 void testInvalidFrame()
 {
-    cpmedia::camera::Frame frame;
+    v4l::camera::Frame frame;
     check(!frame.isValid(), "default frame is invalid");
     check(frame.width() == 0 && frame.height() == 0, "default frame dimensions");
     check(frame.data() == nullptr, "default frame has no data");

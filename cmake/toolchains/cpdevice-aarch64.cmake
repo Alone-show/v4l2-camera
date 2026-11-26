@@ -23,7 +23,7 @@ set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
 
 # Qt is only available as a qmake install in this sysroot.
-set(CPMEDIA_QMAKE_HINT "${CPDEVICE_SYSROOT}/usr/lib/qt5/bin/qmake" CACHE FILEPATH
+set(V4L_CAM_QMAKE_HINT "${CPDEVICE_SYSROOT}/usr/lib/qt5/bin/qmake" CACHE FILEPATH
     "qmake used to locate the target Qt")
 
 set(CMAKE_CXX_FLAGS_INIT "-O2")

@@ -1,9 +1,9 @@
-# CPMedia Camera SDK 接口文档
+# v4l-cam SDK 接口文档
 
 - SDK 版本：1.0.0
-- 命名空间：`cpmedia::camera`
+- 命名空间：`v4l::camera`
 - 语言标准：C++17
-- 头文件根目录：`include/cpmedia/camera/`
+- 头文件根目录：`include/v4l/camera/`
 - 适用平台：Linux V4L2（aarch64 / x86_64）
 - 生成时间：2026-10-20
 
@@ -17,7 +17,7 @@
 
 | 记号 | 含义 |
 | --- | --- |
-| `CPMEDIA_CAMERA_API` | 导出宏；使用方无需手动定义，包含头文件即可 |
+| `V4L_CAM_API` | 导出宏；使用方无需手动定义，包含头文件即可 |
 | `noexcept` | 承诺不抛异常 |
 | 阻塞 | 调用可能等待设备/子进程/采集线程，不建议在 GUI 线程长时间调用 |
 | 回调线程 | 回调实际执行的线程 |
@@ -30,16 +30,16 @@
 
 | 头文件 | 模块 | 依赖 |
 | --- | --- | --- |
-| `cpmedia/camera/types.h` | core | 标准库 |
-| `cpmedia/camera/version.h` | core | 标准库 |
-| `cpmedia/camera/log.h` | core | 标准库 |
-| `cpmedia/camera/device_enumerator.h` | core | types |
-| `cpmedia/camera/sensor_configurator.h` | core | types |
-| `cpmedia/camera/frame.h` | core | 标准库 |
-| `cpmedia/camera/video_source.h` | core | frame、types |
-| `cpmedia/camera/camera_session.h` | core | frame、types |
-| `cpmedia/camera/camera_grid_view.h` | widgets | Qt5 Widgets/OpenGL、frame、camera_session |
-| `cpmedia/camera/qt_session_adapter.h` | widgets | Qt5 Core、camera_session |
+| `v4l/camera/types.h` | core | 标准库 |
+| `v4l/camera/version.h` | core | 标准库 |
+| `v4l/camera/log.h` | core | 标准库 |
+| `v4l/camera/device_enumerator.h` | core | types |
+| `v4l/camera/sensor_configurator.h` | core | types |
+| `v4l/camera/frame.h` | core | 标准库 |
+| `v4l/camera/video_source.h` | core | frame、types |
+| `v4l/camera/camera_session.h` | core | frame、types |
+| `v4l/camera/camera_grid_view.h` | widgets | Qt5 Widgets/OpenGL、frame、camera_session |
+| `v4l/camera/qt_session_adapter.h` | widgets | Qt5 Core、camera_session |
 
 所有 core 头文件都只包含标准库，不包含 Qt。
 
@@ -50,13 +50,13 @@
 ### 3.1 版本宏（`version.h`）
 
 ```cpp
-#define CPMEDIA_CAMERA_VERSION_MAJOR 1
-#define CPMEDIA_CAMERA_VERSION_MINOR 0
-#define CPMEDIA_CAMERA_VERSION_PATCH 0
-#define CPMEDIA_CAMERA_VERSION_STRING "1.0.0"
+#define V4L_CAM_VERSION_MAJOR 1
+#define V4L_CAM_VERSION_MINOR 0
+#define V4L_CAM_VERSION_PATCH 0
+#define V4L_CAM_VERSION_STRING "1.0.0"
 
-namespace cpmedia::camera {
-CPMEDIA_CAMERA_API const char *versionString() noexcept;
+namespace v4l::camera {
+V4L_CAM_API const char *versionString() noexcept;
 }
 ```
 
@@ -67,16 +67,16 @@ CPMEDIA_CAMERA_API const char *versionString() noexcept;
 ### 3.2 导出宏（`export.h`）
 
 ```cpp
-#define CPMEDIA_CAMERA_API          // 由构建系统设置可见性
-#define CPMEDIA_CAMERA_HIDDEN       // 内部使用，不对外
+#define V4L_CAM_API          // 由构建系统设置可见性
+#define V4L_CAM_HIDDEN       // 内部使用，不对外
 ```
 
 ### 3.3 共享库
 
 | 库 | SONAME |
 | --- | --- |
-| core | `libcpmedia-camera-core.so.1` |
-| widgets | `libcpmedia-camera-widgets.so.1` |
+| core | `libv4l-cam-core.so.1` |
+| widgets | `libv4l-cam-widgets.so.1` |
 
 ---
 
@@ -229,8 +229,8 @@ struct ChannelStats {
 ### 4.9 辅助函数
 
 ```cpp
-CPMEDIA_CAMERA_API const char *toString(ChannelState state) noexcept;
-CPMEDIA_CAMERA_API const char *toString(ErrorCode code) noexcept;
+V4L_CAM_API const char *toString(ChannelState state) noexcept;
+V4L_CAM_API const char *toString(ErrorCode code) noexcept;
 ```
 
 返回静态字符串，如 `"Streaming"`、`"MediaCtlFailed"`。
@@ -244,8 +244,8 @@ enum class LogLevel { Debug, Info, Warning, Error };
 
 using LogSink = std::function<void(LogLevel level, const std::string &message)>;
 
-CPMEDIA_CAMERA_API void setLogSink(LogSink sink);
-CPMEDIA_CAMERA_API void logMessage(LogLevel level, const std::string &message);
+V4L_CAM_API void setLogSink(LogSink sink);
+V4L_CAM_API void logMessage(LogLevel level, const std::string &message);
 ```
 
 | 接口 | 说明 |
@@ -264,7 +264,7 @@ CPMEDIA_CAMERA_API void logMessage(LogLevel level, const std::string &message);
 ## 6. `DeviceEnumerator`（`device_enumerator.h`）
 
 ```cpp
-class CPMEDIA_CAMERA_API DeviceEnumerator {
+class V4L_CAM_API DeviceEnumerator {
 public:
     static std::vector<DeviceInfo> enumerate();
 };
@@ -277,6 +277,7 @@ public:
 行为：
 
 - 同步、阻塞；每个 media 节点执行一次 `media-ctl -d <node> -p`，超时 5 秒。
+- Android 构建会在命令前加上 `/system/xbin/su 0`，通过固件提供的 `su` 执行。
 - `media-ctl` 不存在或失败时，仍然返回 video 节点，但 `captureEnabled == false`。
 - 返回结果按 video 节点编号升序排列。
 
@@ -285,7 +286,7 @@ public:
 ## 7. `SensorConfigurator`（`sensor_configurator.h`）
 
 ```cpp
-class CPMEDIA_CAMERA_API SensorConfigurator {
+class V4L_CAM_API SensorConfigurator {
 public:
     static std::vector<std::string> buildCommand(const DeviceInfo &info,
                                                  int width, int height);
@@ -309,6 +310,7 @@ public:
 
 - `info` 没有 sensor（`hasSensor() == false`）或参数非法时，`buildCommand()` 返回空列表。
 - 默认 mbus 格式为 `UYVY8_2X8`；`info.mbusFormat` 非空时使用该值。
+- Android 构建的命令以 `/system/xbin/su 0 /vendor/bin/media-ctl` 开头。
 - `apply()` 会跳过没有 sensor 信息的设备。
 - 失败时 `error->message` 优先使用 `media-ctl` 的 stderr。
 
@@ -317,7 +319,7 @@ public:
 ## 8. `Frame`（`frame.h`）
 
 ```cpp
-class CPMEDIA_CAMERA_API Frame {
+class V4L_CAM_API Frame {
 public:
     Frame() noexcept;
     ~Frame();
@@ -365,7 +367,7 @@ public:
 ## 9. `VideoSource`（`video_source.h`）
 
 ```cpp
-class CPMEDIA_CAMERA_API VideoSource {
+class V4L_CAM_API VideoSource {
 public:
     using FrameCallback = std::function<void(Frame frame)>;
     using ErrorCallback = std::function<void(const Error &error)>;
@@ -460,7 +462,7 @@ struct Config {
 ### 10.3 方法
 
 ```cpp
-class CPMEDIA_CAMERA_API CameraSession {
+class V4L_CAM_API CameraSession {
 public:
     CameraSession();
     ~CameraSession();
@@ -532,7 +534,7 @@ public:
 ## 11. `CameraGridView`（`camera_grid_view.h`，widgets）
 
 ```cpp
-class CPMEDIA_CAMERA_API CameraGridView : public QOpenGLWidget,
+class V4L_CAM_API CameraGridView : public QOpenGLWidget,
                                           protected QOpenGLFunctions {
     Q_OBJECT
 public:
@@ -572,7 +574,7 @@ public:
 ## 12. `QtSessionAdapter`（`qt_session_adapter.h`，widgets）
 
 ```cpp
-class CPMEDIA_CAMERA_API QtSessionAdapter : public QObject {
+class V4L_CAM_API QtSessionAdapter : public QObject {
     Q_OBJECT
 public:
     explicit QtSessionAdapter(CameraSession *session, QObject *parent = nullptr);
@@ -651,12 +653,12 @@ signals:
 
 ## 16. ABI 与兼容性
 
-- 公共类使用 PIMPL，隐藏实现符号；仅 `CPMEDIA_CAMERA_API` 导出。
+- 公共类使用 PIMPL，隐藏实现符号；仅 `V4L_CAM_API` 导出。
 - 增加方法/字段通常保持源码兼容；删除或修改签名不兼容。
 - core 使用 C++17 标准库类型，跨编译器/标准库版本不保证二进制兼容。
 - widgets 的 ABI 与 Qt 5.15 绑定。
 - 当前不提供稳定 C ABI；如需跨语言调用，需要额外的 C/JNI 包装层。
-- `find_package(CpMediaCamera 1.0)` 使用 `SameMajorVersion` 兼容策略。
+- `find_package(V4lCam 1.0)` 使用 `SameMajorVersion` 兼容策略。
 
 ---
 
@@ -665,19 +667,19 @@ signals:
 ### core
 
 ```text
-cpmedia::camera::versionString
-cpmedia::camera::toString(ChannelState)
-cpmedia::camera::toString(ErrorCode)
-cpmedia::camera::setLogSink
-cpmedia::camera::logMessage
-cpmedia::camera::DeviceEnumerator::enumerate
-cpmedia::camera::SensorConfigurator::buildCommand/execute/apply
-cpmedia::camera::Frame::{isValid,width,height,stride,data,dmaBufFd,
+v4l::camera::versionString
+v4l::camera::toString(ChannelState)
+v4l::camera::toString(ErrorCode)
+v4l::camera::setLogSink
+v4l::camera::logMessage
+v4l::camera::DeviceEnumerator::enumerate
+v4l::camera::SensorConfigurator::buildCommand/execute/apply
+v4l::camera::Frame::{isValid,width,height,stride,data,dmaBufFd,
                          isZeroCopy,streamGeneration,bufferIndex,release}
-cpmedia::camera::VideoSource::{start,stop,isRunning,width,height,
+v4l::camera::VideoSource::{start,stop,isRunning,width,height,
                                isZeroCopy,streamGeneration,stats,
                                setFrameCallback,setErrorCallback}
-cpmedia::camera::CameraSession::{setConfig,config,refreshDevices,devices,
+v4l::camera::CameraSession::{setConfig,config,refreshDevices,devices,
                                  start,stop,isRunning,setResolution,
                                  channelCount,assignedChannelCount,
                                  channelDevice,stats,minFramesCaptured,
@@ -687,7 +689,7 @@ cpmedia::camera::CameraSession::{setConfig,config,refreshDevices,devices,
 ### widgets
 
 ```text
-cpmedia::camera::CameraGridView::{setSession,setGrid,columns,rows,
+v4l::camera::CameraGridView::{setSession,setGrid,columns,rows,
                                   channelCount,clear}
-cpmedia::camera::QtSessionAdapter::channelStateChanged
+v4l::camera::QtSessionAdapter::channelStateChanged
 ```

@@ -1,12 +1,12 @@
-#ifndef CPMEDIA_CAMERA_INTERNAL_MEDIA_TOPOLOGY_PARSER_H
-#define CPMEDIA_CAMERA_INTERNAL_MEDIA_TOPOLOGY_PARSER_H
+#ifndef V4L_CAM_INTERNAL_MEDIA_TOPOLOGY_PARSER_H
+#define V4L_CAM_INTERNAL_MEDIA_TOPOLOGY_PARSER_H
 
-#include "cpmedia/camera/types.h"
+#include "v4l/camera/types.h"
 
 #include <string>
 #include <vector>
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 namespace detail {
 
@@ -20,6 +20,6 @@ bool parseMediaTopologyText(const std::string &text, const std::string &mediaNod
 
 } // namespace detail
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l
 
-#endif // CPMEDIA_CAMERA_INTERNAL_MEDIA_TOPOLOGY_PARSER_H
+#endif // V4L_CAM_INTERNAL_MEDIA_TOPOLOGY_PARSER_H

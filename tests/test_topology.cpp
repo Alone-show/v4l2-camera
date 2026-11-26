@@ -16,9 +16,9 @@ void check(bool condition, const char *message)
     }
 }
 
-cpmedia::camera::DeviceInfo device(const std::string &videoNode)
+v4l::camera::DeviceInfo device(const std::string &videoNode)
 {
-    cpmedia::camera::DeviceInfo info;
+    v4l::camera::DeviceInfo info;
     info.videoNode = videoNode;
     return info;
 }
@@ -69,8 +69,8 @@ const char *kUnusedNode = R"(
 
 void testSingleSensor()
 {
-    std::vector<cpmedia::camera::DeviceInfo> devices{device("/dev/video9")};
-    check(cpmedia::camera::detail::parseMediaTopologyText(kSingleSensor, "/dev/media1", &devices),
+    std::vector<v4l::camera::DeviceInfo> devices{device("/dev/video9")};
+    check(v4l::camera::detail::parseMediaTopologyText(kSingleSensor, "/dev/media1", &devices),
           "single sensor topology parses");
     check(devices.size() == 1, "one device");
     check(devices[0].captureEnabled, "capture enabled");
@@ -82,8 +82,8 @@ void testSingleSensor()
 
 void testIntermediateSensor()
 {
-    std::vector<cpmedia::camera::DeviceInfo> devices{device("/dev/video8")};
-    check(cpmedia::camera::detail::parseMediaTopologyText(kIntermediateSensor, "/dev/media0",
+    std::vector<v4l::camera::DeviceInfo> devices{device("/dev/video8")};
+    check(v4l::camera::detail::parseMediaTopologyText(kIntermediateSensor, "/dev/media0",
                                                           &devices),
           "intermediate topology parses");
     check(devices[0].captureEnabled, "intermediate capture enabled");
@@ -94,8 +94,8 @@ void testIntermediateSensor()
 
 void testUnusedNode()
 {
-    std::vector<cpmedia::camera::DeviceInfo> devices{device("/dev/video16")};
-    check(cpmedia::camera::detail::parseMediaTopologyText(kUnusedNode, "/dev/media0", &devices),
+    std::vector<v4l::camera::DeviceInfo> devices{device("/dev/video16")};
+    check(v4l::camera::detail::parseMediaTopologyText(kUnusedNode, "/dev/media0", &devices),
           "unused node topology parses");
     check(!devices[0].captureEnabled, "node without enabled upstream link is not usable");
     check(!devices[0].isUsable(), "unused node is not usable");
@@ -103,8 +103,8 @@ void testUnusedNode()
 
 void testEmptyInput()
 {
-    std::vector<cpmedia::camera::DeviceInfo> devices{device("/dev/video0")};
-    check(!cpmedia::camera::detail::parseMediaTopologyText("", "/dev/media0", &devices),
+    std::vector<v4l::camera::DeviceInfo> devices{device("/dev/video0")};
+    check(!v4l::camera::detail::parseMediaTopologyText("", "/dev/media0", &devices),
           "empty topology rejected");
     check(!devices[0].captureEnabled, "empty topology leaves node unchanged");
 }

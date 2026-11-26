@@ -1,8 +1,8 @@
-#include "cpmedia/camera/frame.h"
+#include "v4l/camera/frame.h"
 
 #include "frame_state.h"
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 
 Frame::Frame(std::shared_ptr<detail::FrameState> state) noexcept
@@ -51,4 +51,4 @@ int Frame::bufferIndex() const noexcept
 }
 
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l

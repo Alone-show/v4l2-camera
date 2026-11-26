@@ -1,9 +1,9 @@
-#include "cpmedia/camera/log.h"
+#include "v4l/camera/log.h"
 
 #include <cstdio>
 #include <mutex>
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 
 namespace {
@@ -57,9 +57,9 @@ void logMessage(LogLevel level, const std::string &message)
     }
 
     if (level == LogLevel::Warning || level == LogLevel::Error) {
-        std::fprintf(stderr, "[cpmedia-camera %s] %s\n", levelName(level), message.c_str());
+        std::fprintf(stderr, "[v4l-cam %s] %s\n", levelName(level), message.c_str());
     }
 }
 
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l

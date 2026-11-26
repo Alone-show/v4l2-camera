@@ -1,10 +1,10 @@
-#ifndef CPMEDIA_CAMERA_INTERNAL_PROCESS_H
-#define CPMEDIA_CAMERA_INTERNAL_PROCESS_H
+#ifndef V4L_CAM_INTERNAL_PROCESS_H
+#define V4L_CAM_INTERNAL_PROCESS_H
 
 #include <string>
 #include <vector>
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 namespace detail {
 
@@ -22,6 +22,6 @@ ProcessResult runProcess(const std::vector<std::string> &argv, int timeoutMs);
 
 } // namespace detail
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l
 
-#endif // CPMEDIA_CAMERA_INTERNAL_PROCESS_H
+#endif // V4L_CAM_INTERNAL_PROCESS_H

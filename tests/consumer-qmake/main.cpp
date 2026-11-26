@@ -1,18 +1,18 @@
-#include <cpmedia/camera/camera_session.h>
-#include <cpmedia/camera/version.h>
+#include <v4l/camera/camera_session.h>
+#include <v4l/camera/version.h>
 
 #include <cstdio>
 #include <cstring>
 
 int main()
 {
-    if (std::strcmp(cpmedia::camera::versionString(), CPMEDIA_CAMERA_VERSION_STRING) != 0) {
+    if (std::strcmp(v4l::camera::versionString(), V4L_CAM_VERSION_STRING) != 0) {
         std::fprintf(stderr, "SDK version mismatch\n");
         return 1;
     }
 
-    cpmedia::camera::CameraSession session;
-    cpmedia::camera::CameraSession::Config config;
+    v4l::camera::CameraSession session;
+    v4l::camera::CameraSession::Config config;
     config.channelCount = 3;
     session.setConfig(config);
 
@@ -21,7 +21,7 @@ int main()
         return 1;
     }
 
-    std::printf("cpmedia-camera qmake consumer OK (SDK %s)\n",
-                cpmedia::camera::versionString());
+    std::printf("v4l-cam qmake consumer OK (SDK %s)\n",
+                v4l::camera::versionString());
     return 0;
 }

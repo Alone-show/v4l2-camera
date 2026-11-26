@@ -1,7 +1,7 @@
-#ifndef CPMEDIA_CAMERA_INTERNAL_FRAME_STATE_H
-#define CPMEDIA_CAMERA_INTERNAL_FRAME_STATE_H
+#ifndef V4L_CAM_INTERNAL_FRAME_STATE_H
+#define V4L_CAM_INTERNAL_FRAME_STATE_H
 
-#include "cpmedia/camera/frame.h"
+#include "v4l/camera/frame.h"
 
 #include <atomic>
 #include <cstdint>
@@ -9,7 +9,7 @@
 #include <memory>
 #include <vector>
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 namespace detail {
 
@@ -50,6 +50,6 @@ public:
 
 } // namespace detail
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l
 
-#endif // CPMEDIA_CAMERA_INTERNAL_FRAME_STATE_H
+#endif // V4L_CAM_INTERNAL_FRAME_STATE_H

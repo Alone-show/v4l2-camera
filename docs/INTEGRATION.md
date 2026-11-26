@@ -1,20 +1,20 @@
-# CPMedia Camera SDK 集成指南
+# v4l-cam SDK 集成指南
 
 本文说明如何使用安装后的 SDK 目录：
 
 ```
-<prefix>/include/cpmedia/camera/*.h
-<prefix>/lib/libcpmedia-camera-core.so
-<prefix>/lib/libcpmedia-camera-widgets.so
-<prefix>/lib/cmake/CpMediaCamera/*
-<prefix>/lib/pkgconfig/cpmedia-camera-*.pc
-<prefix>/lib/cpmedia-camera.pri
+<prefix>/include/v4l/camera/*.h
+<prefix>/lib/libv4l-cam-core.so
+<prefix>/lib/libv4l-cam-widgets.so
+<prefix>/lib/cmake/V4lCam/*
+<prefix>/lib/pkgconfig/v4l-cam-*.pc
+<prefix>/lib/v4l-cam.pri
 ```
 
 安装时显式指定 prefix，确保生成的 `.pc` / `.pri` 中路径正确：
 
 ```sh
-cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/opt/cpmedia-camera
+cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/opt/v4l-cam
 cmake --build build -j"$(nproc)"
 cmake --install build
 ```
@@ -22,57 +22,57 @@ cmake --install build
 ## CMake（仅 core，无 Qt）
 
 ```cmake
-find_package(CpMediaCamera 1.0 REQUIRED)
+find_package(V4lCam 1.0 REQUIRED)
 
 add_executable(my_tool main.cpp)
-target_link_libraries(my_tool PRIVATE cpmedia::Core)
+target_link_libraries(my_tool PRIVATE v4l::Core)
 ```
 
-配置时指定 `-DCMAKE_PREFIX_PATH=/opt/cpmedia-camera`。导出的 target 会自动传递
+配置时指定 `-DCMAKE_PREFIX_PATH=/opt/v4l-cam`。导出的 target 会自动传递
 头文件目录、C++17 和 pthread 依赖。
 
 ## CMake（使用 Qt 预览控件）
 
 ```cmake
-find_package(CpMediaCamera 1.0 REQUIRED)
+find_package(V4lCam 1.0 REQUIRED)
 find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets)
 
 add_executable(my_app main.cpp)
-target_link_libraries(my_app PRIVATE cpmedia::Widgets Qt5::Widgets)
+target_link_libraries(my_app PRIVATE v4l::Widgets Qt5::Widgets)
 ```
 
-`cpmedia::Widgets` 已经链接 Qt5 Widgets/OpenGL；再次链接 `Qt5::Widgets` 不会有副作用，
+`v4l::Widgets` 已经链接 Qt5 Widgets/OpenGL；再次链接 `Qt5::Widgets` 不会有副作用，
 同时让使用方可以直接包含 Qt 头文件。
 
 ### Qt 没有 CMake 包文件时
 
 如果目标 rootfs 只有 qmake 形式的 Qt 5（很多厂商 sysroot 都是这样），
 `find_package(Qt5)` 会失败。SDK 提供了
-`<prefix>/lib/cmake/CpMediaCamera/FindCpMediaQt5.cmake`，
-`CpMediaCameraConfig.cmake` 会自动把它作为兜底；也可以直接引用：
+`<prefix>/lib/cmake/V4lCam/FindV4lCamQt5.cmake`，
+`V4lCamConfig.cmake` 会自动把它作为兜底；也可以直接引用：
 
 ```cmake
-list(APPEND CMAKE_MODULE_PATH "/opt/cpmedia-camera/lib/cmake/CpMediaCamera")
-include(FindCpMediaQt5)
-cpmedia_find_qt5_via_qmake()
+list(APPEND CMAKE_MODULE_PATH "/opt/v4l-cam/lib/cmake/V4lCam")
+include(FindV4lCamQt5)
+v4l_cam_find_qt5_via_qmake()
 ```
 
-当 qmake 不在 `PATH` 中时设置 `CPMEDIA_QMAKE_HINT`，例如交叉编译：
+当 qmake 不在 `PATH` 中时设置 `V4L_CAM_QMAKE_HINT`，例如交叉编译：
 
 ```sh
 cmake -S . -B build-aarch64 \
-    -DCMAKE_TOOLCHAIN_FILE=/path/to/cpmedia-camera/cmake/toolchains/cpdevice-aarch64.cmake
+    -DCMAKE_TOOLCHAIN_FILE=/path/to/v4l-cam/cmake/toolchains/cpdevice-aarch64.cmake
 ```
 
 ## pkg-config
 
 ```sh
-pkg-config --cflags --libs cpmedia-camera-core
+pkg-config --cflags --libs v4l-cam-core
 ```
 
 ```make
-CFLAGS  += $(shell pkg-config --cflags cpmedia-camera-core)
-LDLIBS  += $(shell pkg-config --libs cpmedia-camera-core)
+CFLAGS  += $(shell pkg-config --cflags v4l-cam-core)
+LDLIBS  += $(shell pkg-config --libs v4l-cam-core)
 ```
 
 widgets 的 `.pc` 文件带有 core 依赖；Qt 相关编译/链接参数需要由使用方自行补充
@@ -85,13 +85,13 @@ widgets 的 `.pc` 文件带有 core 依赖；Qt 相关编译/链接参数需要�
 QT += core gui widgets opengl   # 只有使用预览控件时才需要
 CONFIG += c++17
 
-include(/opt/cpmedia-camera/lib/cpmedia-camera.pri)
-CONFIG += cpmedia_camera_widgets   # 可选：链接预览控件
+include(/opt/v4l-cam/lib/v4l-cam.pri)
+CONFIG += v4l_cam_widgets   # 可选：链接预览控件
 ```
 
-`.pri` 会添加头文件目录、`-L<prefix>/lib`、`-lcpmedia-camera-core`；
-启用 `cpmedia_camera_widgets` 时额外添加
-`-lcpmedia-camera-widgets -lEGL -lGLESv2`。
+`.pri` 会添加头文件目录、`-L<prefix>/lib`、`-lv4l-cam-core`；
+启用 `v4l_cam_widgets` 时额外添加
+`-lv4l-cam-widgets -lEGL -lGLESv2`。
 
 ## 交叉编译使用方
 
@@ -103,7 +103,7 @@ set(CMAKE_SYSTEM_PROCESSOR aarch64)
 set(CMAKE_C_COMPILER   /path/to/aarch64-none-linux-gnu-gcc)
 set(CMAKE_CXX_COMPILER /path/to/aarch64-none-linux-gnu-g++)
 set(CMAKE_SYSROOT      /path/to/sysroot)
-set(CPMEDIA_QMAKE_HINT /path/to/sysroot/usr/lib/qt5/bin/qmake)
+set(V4L_CAM_QMAKE_HINT /path/to/sysroot/usr/lib/qt5/bin/qmake)
 ```
 
 `CMAKE_PREFIX_PATH` 应指向针对同一 sysroot 构建/安装的 SDK。
@@ -126,7 +126,7 @@ frame callback 槽位，因此在接入其他消费者前必须调用 `setSessio
 
 | 旧符号（SDK 化之前） | 新符号 |
 | --- | --- |
-| `V4l2DeviceInfo` | `cpmedia::camera::DeviceInfo` |
+| `V4l2DeviceInfo` | `v4l::camera::DeviceInfo` |
 | `V4l2DeviceMonitor::discover()` | `DeviceEnumerator::enumerate()` / `CameraSession::devices()` |
 | `SensorFormatConfigurer::resolutionCommand()` | `SensorConfigurator::buildCommand()` |
 | `SensorFormatConfigurer::execute()` | `SensorConfigurator::execute()` |

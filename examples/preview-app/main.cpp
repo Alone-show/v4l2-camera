@@ -8,7 +8,7 @@
 int main(int argc, char *argv[])
 {
     QApplication application(argc, argv);
-    QCoreApplication::setApplicationName(QStringLiteral("CPMediaCameraPreview"));
+    QCoreApplication::setApplicationName(QStringLiteral("V4lCamPreview"));
     QCoreApplication::setApplicationVersion(QStringLiteral("2.0.0"));
 
     CommandLineOptions options;

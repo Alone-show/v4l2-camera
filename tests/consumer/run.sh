@@ -5,14 +5,14 @@ set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 root=$(CDPATH= cd -- "$here/../.." && pwd)
-prefix=${1:-/tmp/cpmedia-camera-install}
+prefix=${1:-/tmp/v4l-cam-install}
 
 echo "== configure SDK (prefix: $prefix)"
 cmake -S "$root" -B "$root/build-consumer-sdk" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$prefix" \
-    -DCPMEDIA_BUILD_TESTS=OFF \
-    -DCPMEDIA_BUILD_EXAMPLES=OFF
+    -DV4L_CAM_BUILD_TESTS=OFF \
+    -DV4L_CAM_BUILD_EXAMPLES=OFF
 cmake --build "$root/build-consumer-sdk" -j"$(nproc 2>/dev/null || echo 2)"
 cmake --install "$root/build-consumer-sdk"
 

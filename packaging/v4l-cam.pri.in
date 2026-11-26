@@ -1,0 +1,20 @@
+# qmake integration file for the v4l camera SDK.
+#
+# Usage:
+#   include(/path/to/v4l-cam.pri)
+#   # optional: enable the Qt preview widget
+#   # CONFIG += v4l_cam_widgets
+#
+# The SDK is installed under the prefix recorded at build time.
+
+V4L_CAM_PREFIX = @CMAKE_INSTALL_PREFIX@
+V4L_CAM_INCLUDE_DIR = $$V4L_CAM_PREFIX/@CMAKE_INSTALL_INCLUDEDIR@
+V4L_CAM_LIB_DIR = $$V4L_CAM_PREFIX/@CMAKE_INSTALL_LIBDIR@
+
+INCLUDEPATH += $$V4L_CAM_INCLUDE_DIR
+LIBS += -L$$V4L_CAM_LIB_DIR -lv4l-cam-core
+
+v4l_cam_widgets {
+    QT += core gui widgets opengl
+    LIBS += -lv4l-cam-widgets -lEGL -lGLESv2
+}

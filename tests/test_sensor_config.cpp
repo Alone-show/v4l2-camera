@@ -1,4 +1,4 @@
-#include "cpmedia/camera/sensor_configurator.h"
+#include "v4l/camera/sensor_configurator.h"
 
 #include <cstdio>
 #include <string>
@@ -18,12 +18,8 @@ void check(bool condition, const char *message)
 
 std::vector<std::string> expectedCommand(const std::string &node, const std::string &value)
 {
-#ifdef CPMEDIA_TEST_ANDROID_MEDIA_CTL
-#ifdef CPMEDIA_ANDROID_MEDIA_CTL_SU
+#ifdef V4L_CAM_TEST_ANDROID_MEDIA_CTL
     return {"/system/xbin/su", "0", "/vendor/bin/media-ctl", "-d", node, "-V", value + "]"};
-#else
-    return {"/vendor/bin/media-ctl", "-d", node, "-V", value + "]"};
-#endif
 #else
     return {"media-ctl", "-d", node, "-V", value + " field:none]"};
 #endif
@@ -31,14 +27,14 @@ std::vector<std::string> expectedCommand(const std::string &node, const std::str
 
 void testDefaultCommand()
 {
-    cpmedia::camera::DeviceInfo info;
+    v4l::camera::DeviceInfo info;
     info.mediaNode = "/dev/media0";
     info.sensorEntity = "m00_b_nvp6158 3-0030";
     info.sensorPad = 0;
 
     const std::vector<std::string> command =
-        cpmedia::camera::SensorConfigurator::buildCommand(info, 1920, 1080);
-#ifdef CPMEDIA_TEST_ANDROID_MEDIA_CTL
+        v4l::camera::SensorConfigurator::buildCommand(info, 1920, 1080);
+#ifdef V4L_CAM_TEST_ANDROID_MEDIA_CTL
     const char *format = "UYVY2X8";
 #else
     const char *format = "UYVY8_2X8";
@@ -51,14 +47,14 @@ void testDefaultCommand()
 
 void testCustomFormat()
 {
-    cpmedia::camera::DeviceInfo info;
+    v4l::camera::DeviceInfo info;
     info.mediaNode = "/dev/media1";
     info.sensorEntity = "m00_b_rn6864m 3-002c";
     info.sensorPad = 1;
     info.mbusFormat = "NV12_1X12";
 
     const std::vector<std::string> command =
-        cpmedia::camera::SensorConfigurator::buildCommand(info, 1280, 720);
+        v4l::camera::SensorConfigurator::buildCommand(info, 1280, 720);
     check(command == expectedCommand("/dev/media1",
                                      "\"m00_b_rn6864m 3-002c\":1 [fmt:NV12_1X12/1280x720"),
           "custom mbus format command");
@@ -66,23 +62,23 @@ void testCustomFormat()
 
 void testNoSensor()
 {
-    cpmedia::camera::DeviceInfo info;
+    v4l::camera::DeviceInfo info;
     info.videoNode = "/dev/video0";
 
-    check(cpmedia::camera::SensorConfigurator::buildCommand(info, 1280, 720).empty(),
+    check(v4l::camera::SensorConfigurator::buildCommand(info, 1280, 720).empty(),
           "no command without a sensor");
 }
 
-#ifdef CPMEDIA_TEST_ANDROID_MEDIA_CTL
+#ifdef V4L_CAM_TEST_ANDROID_MEDIA_CTL
 void testDiscoveredRockchipFormat()
 {
-    cpmedia::camera::DeviceInfo info;
+    v4l::camera::DeviceInfo info;
     info.mediaNode = "/dev/media1";
     info.sensorEntity = "m00_b_rn6864m 3-002c";
     info.sensorPad = 0;
     info.mbusFormat = "UYVY2X8";
 
-    check(cpmedia::camera::SensorConfigurator::buildCommand(info, 1280, 720)
+    check(v4l::camera::SensorConfigurator::buildCommand(info, 1280, 720)
               == expectedCommand("/dev/media1",
                                  "\"m00_b_rn6864m 3-002c\":0 [fmt:UYVY2X8/1280x720"),
           "Android vendor command for discovered Rockchip format");
@@ -91,23 +87,23 @@ void testDiscoveredRockchipFormat()
 
 void testInvalidSize()
 {
-    cpmedia::camera::DeviceInfo info;
+    v4l::camera::DeviceInfo info;
     info.mediaNode = "/dev/media0";
     info.sensorEntity = "sensor";
     info.sensorPad = 0;
 
-    check(cpmedia::camera::SensorConfigurator::buildCommand(info, 0, 720).empty(),
+    check(v4l::camera::SensorConfigurator::buildCommand(info, 0, 720).empty(),
           "no command for an invalid size");
 }
 
 void testApplyWithoutSensors()
 {
-    std::vector<cpmedia::camera::DeviceInfo> devices(2);
+    std::vector<v4l::camera::DeviceInfo> devices(2);
     devices[0].videoNode = "/dev/video0";
     devices[1].videoNode = "/dev/video1";
 
-    cpmedia::camera::Error error;
-    check(cpmedia::camera::SensorConfigurator::apply(devices, 1280, 720, &error),
+    v4l::camera::Error error;
+    check(v4l::camera::SensorConfigurator::apply(devices, 1280, 720, &error),
           "apply succeeds when there is nothing to configure");
     check(!error.isError(), "no error recorded");
 }
@@ -121,7 +117,7 @@ int main()
     testNoSensor();
     testInvalidSize();
     testApplyWithoutSensors();
-#ifdef CPMEDIA_TEST_ANDROID_MEDIA_CTL
+#ifdef V4L_CAM_TEST_ANDROID_MEDIA_CTL
     testDiscoveredRockchipFormat();
 #endif
 

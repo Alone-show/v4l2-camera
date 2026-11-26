@@ -1,0 +1,11 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: v4l-cam-widgets
+Description: Qt OpenGL preview widget for the v4l camera SDK
+Version: @PROJECT_VERSION@
+Requires: v4l-cam-core
+Libs: -L${libdir} -lv4l-cam-widgets
+Cflags: -I${includedir}

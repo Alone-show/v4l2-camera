@@ -9,13 +9,13 @@
 
 #include <memory>
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 class CameraSession;
 class CameraGridView;
 class QtSessionAdapter;
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l
 
 class QButtonGroup;
 class QLabel;
@@ -55,7 +55,7 @@ private:
     void refreshCaptions();
     void updateControls();
 
-    cpmedia::camera::CameraGridView *m_grid;
+    v4l::camera::CameraGridView *m_grid;
     QVector<QLabel *> m_captions;
     QVector<QString> m_channelDevices;
 
@@ -67,8 +67,8 @@ private:
     QButtonGroup *m_resGroup;
     QTimer *m_captionTimer;
 
-    std::unique_ptr<cpmedia::camera::CameraSession> m_session;
-    std::unique_ptr<cpmedia::camera::QtSessionAdapter> m_adapter;
+    std::unique_ptr<v4l::camera::CameraSession> m_session;
+    std::unique_ptr<v4l::camera::QtSessionAdapter> m_adapter;
 
     int m_previewWidth = 1280;
     int m_previewHeight = 720;

@@ -1,6 +1,6 @@
-#include "cpmedia/camera/types.h"
+#include "v4l/camera/types.h"
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 
 const char *toString(ChannelState state) noexcept
@@ -50,4 +50,4 @@ const char *toString(ErrorCode code) noexcept
 }
 
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l

@@ -1,9 +1,9 @@
 #include "mainwindow.h"
 
-#include "cpmedia/camera/camera_grid_view.h"
-#include "cpmedia/camera/camera_session.h"
-#include "cpmedia/camera/qt_session_adapter.h"
-#include "cpmedia/camera/types.h"
+#include "v4l/camera/camera_grid_view.h"
+#include "v4l/camera/camera_session.h"
+#include "v4l/camera/qt_session_adapter.h"
+#include "v4l/camera/types.h"
 
 #include <QButtonGroup>
 #include <QHBoxLayout>
@@ -13,7 +13,7 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
-using cpmedia::camera::CameraGridView;
+using v4l::camera::CameraGridView;
 
 namespace {
 
@@ -46,13 +46,13 @@ MainWindow::MainWindow(QWidget *parent)
     , m_btn1080p(new QPushButton(tr("1080p"), this))
     , m_resGroup(new QButtonGroup(this))
     , m_captionTimer(new QTimer(this))
-    , m_session(new cpmedia::camera::CameraSession())
-    , m_adapter(new cpmedia::camera::QtSessionAdapter(m_session.get()))
+    , m_session(new v4l::camera::CameraSession())
+    , m_adapter(new v4l::camera::QtSessionAdapter(m_session.get()))
 {
     m_grid->setGrid(kColumns, kRows);
     m_channelDevices.resize(kChannelCount);
 
-    cpmedia::camera::CameraSession::Config config;
+    v4l::camera::CameraSession::Config config;
     config.channelCount = kChannelCount;
     config.width = m_previewWidth;
     config.height = m_previewHeight;
@@ -74,10 +74,10 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_btn720p, &QPushButton::clicked, this, [this] { setResolution(kWidth720, kHeight720); });
     connect(m_btn1080p, &QPushButton::clicked, this, [this] { setResolution(kWidth1080, kHeight1080); });
 
-    connect(m_adapter.get(), &cpmedia::camera::QtSessionAdapter::channelStateChanged, this,
+    connect(m_adapter.get(), &v4l::camera::QtSessionAdapter::channelStateChanged, this,
             [this](int index, int state, const QString &message) {
-                if (static_cast<cpmedia::camera::ChannelState>(state)
-                    != cpmedia::camera::ChannelState::Error) {
+                if (static_cast<v4l::camera::ChannelState>(state)
+                    != v4l::camera::ChannelState::Error) {
                     return;
                 }
                 if (index < 0) {
@@ -90,7 +90,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_captionTimer, &QTimer::timeout, this, &MainWindow::refreshCaptions);
     m_captionTimer->start(kCaptionRefreshMs);
 
-    setWindowTitle(tr("CPMedia Camera Preview (V4L2 8-Channel)"));
+    setWindowTitle(tr("V4lCam Camera Preview (V4L2 8-Channel)"));
     resize(1600, 900);
     updateControls();
 }
@@ -181,7 +181,7 @@ void MainWindow::startHeadless(const QStringList &devices, int width, int height
     // the capture thread can recycle buffers immediately.
     m_grid->setSession(nullptr);
 
-    cpmedia::camera::CameraSession::Config config = m_session->config();
+    v4l::camera::CameraSession::Config config = m_session->config();
     config.deviceOverride.clear();
     for (const QString &device : devices) {
         config.deviceOverride.push_back(device.toStdString());
@@ -226,7 +226,7 @@ bool MainWindow::isPreviewRunning() const
         if (m_channelDevices.at(i).isEmpty()) {
             continue;
         }
-        if (m_session->stats(i).state != cpmedia::camera::ChannelState::Streaming) {
+        if (m_session->stats(i).state != v4l::camera::ChannelState::Streaming) {
             return false;
         }
     }
@@ -284,7 +284,7 @@ void MainWindow::setResolution(int width, int height)
         refreshCaptions();
         int startedChannels = 0;
         for (int i = 0; i < channelCount(); ++i) {
-            if (m_session->stats(i).state == cpmedia::camera::ChannelState::Streaming) {
+            if (m_session->stats(i).state == v4l::camera::ChannelState::Streaming) {
                 ++startedChannels;
             }
         }
@@ -305,7 +305,7 @@ void MainWindow::restartAll(int width, int height)
     m_previewWidth = width;
     m_previewHeight = height;
 
-    cpmedia::camera::CameraSession::Config config = m_session->config();
+    v4l::camera::CameraSession::Config config = m_session->config();
     config.width = width;
     config.height = height;
     m_session->setConfig(config);
@@ -323,7 +323,7 @@ void MainWindow::restartAll(int width, int height)
 
     int startedChannels = 0;
     for (int i = 0; i < channelCount(); ++i) {
-        if (m_session->stats(i).state == cpmedia::camera::ChannelState::Streaming) {
+        if (m_session->stats(i).state == v4l::camera::ChannelState::Streaming) {
             ++startedChannels;
         }
     }

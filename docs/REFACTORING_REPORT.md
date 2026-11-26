@@ -1,4 +1,4 @@
-# CPMedia Camera SDK 化改造报告
+# v4l-cam SDK 化改造报告
 
 - 工程：`CameraPreview_opengl_android_linux_v4l`
 - 日期：2026-10-20
@@ -19,7 +19,7 @@ V4L2 抓流、dma-buf 零拷贝、OpenGL 渲染、8 路编排、CLI 自测全部
 1. 明确公共 API 与实现边界，其他工程可以 `find_package` / qmake 引入。
 2. 核心抓流能力不依赖 Qt，可被无界面服务、命令行工具直接使用。
 3. 预览控件独立成可选模块，只负责渲染。
-4. 保留原有行为：`CPMediaCameraPreview` 的 CLI、`TEST_*` 输出、退出码 0/1/2 不变。
+4. 保留原有行为：`V4lCamPreview` 的 CLI、`TEST_*` 输出、退出码 0/1/2 不变。
 5. 保持既有交叉工具链（cpdevice aarch64 / Qt 5.15.2）可构建。
 6. 建立单元测试、安装树消费者测试和真机验证闭环。
 
@@ -37,7 +37,7 @@ V4L2 抓流、dma-buf 零拷贝、OpenGL 渲染、8 路编排、CLI 自测全部
 | 构建交付 | 只有 `.pro`，无 install/export、无 pkg-config、无 qmake 集成文件 |
 | 测试 | 无单元测试，只能上设备跑 UI 或 headless |
 | 仓库卫生 | `build/` 有 1252 个文件被 git 跟踪；无 `.gitignore` |
-| 遗留资产 | `android/`、`third_party/cpmedia`、`third_party/cpbase` 已废弃但仍参与工程视图 |
+| 遗留资产 | `android/`、`third_party/v4l`、`third_party/cpbase` 已废弃但仍参与工程视图 |
 
 改造前源码共 14 个文件（不含 Qt 生成物），全部在仓库根目录或 `cli/`。
 
@@ -59,7 +59,7 @@ SDK 化的第一步不是移动文件，而是从“使用方视角”写公共�
 ### 3.2 依赖方向单向化
 
 ```text
-cpmedia-camera-widgets  ──►  cpmedia-camera-core
+v4l-cam-widgets  ──►  v4l-cam-core
         │                          ▲
         │                          │
         └────────► examples ◄──────┘
@@ -115,7 +115,7 @@ UI 只保留按钮、标题、状态栏和网格布局，不再持有业务状�
 
 - CMake 作为主构建：install/export、SONAME、pkg-config、消费者 `find_package` 都依赖它。
 - 交叉 sysroot 里的 Qt5 没有 CMake 包，因此实现
-  `FindCpMediaQt5.cmake`，通过 `qmake -query` 生成 imported targets。
+  `FindV4lCamQt5.cmake`，通过 `qmake -query` 生成 imported targets。
 - 同时产出 `.pri`，保留 qmake 使用方的接入方式。
 - 新增 `cpdevice-aarch64.cmake`，把交叉编译器、sysroot、qmake hint 固化下来。
 
@@ -138,7 +138,7 @@ UI 只保留按钮、标题、状态栏和网格布局，不再持有业务状�
 ### 4.1 目录
 
 ```text
-include/cpmedia/camera/
+include/v4l/camera/
   export.h  version.h  types.h  log.h
   device_enumerator.h  sensor_configurator.h
   frame.h  video_source.h  camera_session.h
@@ -158,8 +158,8 @@ archive/        退役的 Android / vendor 资产
 
 | 库 | 依赖 | 内容 |
 | --- | --- | --- |
-| `cpmedia-camera-core` | libc / libstdc++ / pthread / libm / libgcc | 设备发现、sensor 配置、抓流、Session、Frame |
-| `cpmedia-camera-widgets` | core + Qt5 Widgets/OpenGL + EGL/GLESv2 | `CameraGridView`、`QtSessionAdapter` |
+| `v4l-cam-core` | libc / libstdc++ / pthread / libm / libgcc | 设备发现、sensor 配置、抓流、Session、Frame |
+| `v4l-cam-widgets` | core + Qt5 Widgets/OpenGL + EGL/GLESv2 | `CameraGridView`、`QtSessionAdapter` |
 
 交叉产物实测依赖：
 
@@ -190,7 +190,7 @@ core 的导出符号中 Qt 符号数量为 **0**。
 - `Frame` 可拷贝，最后一个句柄析构才归还。
 - 零拷贝 `Frame` 不得跨 `stop()` 持有（fd 随 source 关闭）；拷贝模式的数据随句柄存活。
 - API 不抛异常，失败通过返回值和 `Error` 回调传递。
-- 公共类全部 PIMPL，默认隐藏符号，仅 `CPMEDIA_CAMERA_API` 导出。
+- 公共类全部 PIMPL，默认隐藏符号，仅 `V4L_CAM_API` 导出。
 
 ---
 
@@ -216,13 +216,13 @@ core 的导出符号中 Qt 符号数量为 **0**。
 
 - `git rm --cached build/`：移除 1252 个构建产物跟踪。
 - 新增 `.gitignore`。
-- `android/`、`third_party/cpmedia`、`third_party/cpbase` 移入 `archive/`。
+- `android/`、`third_party/v4l`、`third_party/cpbase` 移入 `archive/`。
   保留文件以备追溯，但不再参与构建。
 
 ### P1 构建骨架
 
 - 新增 `CMakeLists.txt`、`export.h`、`version.h`。
-- 选项：`CPMEDIA_BUILD_WIDGETS` / `EXAMPLES` / `TESTS` / `BUILD_SHARED_LIBS`。
+- 选项：`V4L_CAM_BUILD_WIDGETS` / `EXAMPLES` / `TESTS` / `BUILD_SHARED_LIBS`。
 - 共享库带 `VERSION 1.0.0` / `SOVERSION 1`。
 - 新增交叉 toolchain 和 Qt5 qmake-query 模块。
 
@@ -272,9 +272,9 @@ core 的导出符号中 Qt 符号数量为 **0**。
 | `cameragridview.{h,cpp}` | `src/widgets/camera_grid_view.cpp` |
 | `mainwindow.{h,cpp}` | `examples/preview-app/mainwindow.{h,cpp}` |
 | `cli/` | `examples/preview-app/cli/` |
-| `CPMediaCameraPreview.pro` | `CMakeLists.txt` + `packaging/cpmedia-camera.pri.in` |
+| `V4lCamPreview.pro` | `CMakeLists.txt` + `packaging/v4l-cam.pri.in` |
 | `OPTIMIZATION*.md` | `docs/` |
-| `android/`、`third_party/{cpmedia,cpbase}` | `archive/` |
+| `android/`、`third_party/{v4l,cpbase}` | `archive/` |
 
 ---
 
@@ -310,7 +310,7 @@ core 的导出符号中 Qt 符号数量为 **0**。
 ### 8.5 交叉 sysroot 无 Qt5 CMake 包
 
 - 现象：`find_package(Qt5)` 失败。
-- 修复：`FindCpMediaQt5.cmake` 调 `qmake -query` 生成 imported targets，
+- 修复：`FindV4lCamQt5.cmake` 调 `qmake -query` 生成 imported targets，
   moc 优先使用 Qt 安装目录下的 host 可执行文件。
 
 ### 8.6 1080p 下 `video10/video11` 无帧
@@ -329,7 +329,7 @@ core 的导出符号中 Qt 符号数量为 **0**。
 | --- | --- |
 | Desktop Release/Debug 构建 | 通过，0 warning |
 | 单元测试 | 4/4 通过 |
-| core-only 构建（`CPMEDIA_BUILD_WIDGETS=OFF`） | 通过，4/4 测试 |
+| core-only 构建（`V4L_CAM_BUILD_WIDGETS=OFF`） | 通过，4/4 测试 |
 | 公共 core 头文件 Qt 依赖 | 0 |
 | core 导出符号中的 Qt 符号 | 0 |
 | 导出符号总数（core） | 58 |

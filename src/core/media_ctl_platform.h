@@ -3,11 +3,11 @@
 #include <string>
 #include <vector>
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 namespace detail {
 
-#if defined(__ANDROID__) || defined(CPMEDIA_TEST_ANDROID_MEDIA_CTL)
+#if defined(__ANDROID__) || defined(V4L_CAM_TEST_ANDROID_MEDIA_CTL)
 inline constexpr char kMediaCtlExecutable[] = "/vendor/bin/media-ctl";
 inline constexpr char kDefaultMbusFormat[] = "UYVY2X8";
 inline constexpr char kMediaCtlFieldOption[] = "";
@@ -19,7 +19,7 @@ inline constexpr char kMediaCtlFieldOption[] = " field:none";
 
 inline std::vector<std::string> mediaCtlCommand(const std::string &node)
 {
-#if defined(CPMEDIA_ANDROID_MEDIA_CTL_SU)
+#if defined(__ANDROID__) || defined(V4L_CAM_TEST_ANDROID_MEDIA_CTL)
     return {"/system/xbin/su", "0", kMediaCtlExecutable, "-d", node};
 #else
     return {kMediaCtlExecutable, "-d", node};
@@ -28,4 +28,4 @@ inline std::vector<std::string> mediaCtlCommand(const std::string &node)
 
 } // namespace detail
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l

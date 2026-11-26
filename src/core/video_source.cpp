@@ -1,6 +1,6 @@
-#include "cpmedia/camera/video_source.h"
+#include "v4l/camera/video_source.h"
 
-#include "cpmedia/camera/log.h"
+#include "v4l/camera/log.h"
 #include "frame_state.h"
 
 #include <atomic>
@@ -19,7 +19,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-namespace cpmedia {
+namespace v4l {
 namespace camera {
 
 namespace detail {
@@ -614,4 +614,4 @@ void VideoSource::setErrorCallback(ErrorCallback callback)
 }
 
 } // namespace camera
-} // namespace cpmedia
+} // namespace v4l

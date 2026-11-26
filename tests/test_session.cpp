@@ -1,10 +1,10 @@
-#include "cpmedia/camera/camera_session.h"
+#include "v4l/camera/camera_session.h"
 
 #include <cstdio>
 
 int main()
 {
-    cpmedia::camera::CameraSession session;
+    v4l::camera::CameraSession session;
     auto config = session.config();
     config.channelCount = 2;
     config.deviceOverride = {"/dev/null"};

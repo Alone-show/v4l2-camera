@@ -1,0 +1,27 @@
+# Build output
+build/
+build-*/
+out/
+*.o
+*.a
+*.so
+*.so.*
+*.dylib
+
+# Qt / IDE user state
+.qmake.stash
+Makefile
+*.pro.user
+*.pro.user.*
+.qtcreator/
+CMakeUserPresets.json
+compile_commands.json
+
+# Test / tooling output
+Testing/
+Testing/Temporary/
+*.log
+
+# Installed SDK tree
+install/
+dist/

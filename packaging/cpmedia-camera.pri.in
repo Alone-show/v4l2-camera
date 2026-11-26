@@ -1,0 +1,20 @@
+# qmake integration file for the cpmedia camera SDK.
+#
+# Usage:
+#   include(/path/to/cpmedia-camera.pri)
+#   # optional: enable the Qt preview widget
+#   # CONFIG += cpmedia_camera_widgets
+#
+# The SDK is installed under the prefix recorded at build time.
+
+CPMEDIA_CAMERA_PREFIX = @CMAKE_INSTALL_PREFIX@
+CPMEDIA_CAMERA_INCLUDE_DIR = $$CPMEDIA_CAMERA_PREFIX/@CMAKE_INSTALL_INCLUDEDIR@
+CPMEDIA_CAMERA_LIB_DIR = $$CPMEDIA_CAMERA_PREFIX/@CMAKE_INSTALL_LIBDIR@
+
+INCLUDEPATH += $$CPMEDIA_CAMERA_INCLUDE_DIR
+LIBS += -L$$CPMEDIA_CAMERA_LIB_DIR -lcpmedia-camera-core
+
+cpmedia_camera_widgets {
+    QT += core gui widgets opengl
+    LIBS += -lcpmedia-camera-widgets -lEGL -lGLESv2
+}

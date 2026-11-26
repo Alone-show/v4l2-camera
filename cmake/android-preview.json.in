@@ -1,0 +1,13 @@
+{
+  "application-binary": "CPMediaCameraPreview",
+  "architectures": { "@ANDROID_ABI@": "@CPMEDIA_ANDROID_TRIPLE@" },
+  "android-package-source-directory": "@CPMEDIA_ANDROID_PACKAGE@",
+  "ndk": "@ANDROID_NDK@",
+  "ndk-host": "@ANDROID_HOST_TAG@",
+  "qt": "@CPMEDIA_QT_ANDROID_ROOT@",
+  "sdk": "@ANDROID_SDK@",
+  "stdcpp-path": "@ANDROID_TOOLCHAIN_ROOT@/sysroot/usr/lib/",
+  "tool-prefix": "llvm",
+  "toolchain-prefix": "llvm",
+  "useLLVM": true
+}

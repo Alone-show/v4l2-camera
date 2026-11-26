@@ -1,0 +1,11 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: cpmedia-camera-widgets
+Description: Qt OpenGL preview widget for the cpmedia camera SDK
+Version: @PROJECT_VERSION@
+Requires: cpmedia-camera-core
+Libs: -L${libdir} -lcpmedia-camera-widgets
+Cflags: -I${includedir}

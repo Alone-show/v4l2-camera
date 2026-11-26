@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.cpmedia.camerapreview">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="30" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <application
+        android:allowBackup="false"
+        android:extractNativeLibs="true"
+        android:hardwareAccelerated="true"
+        android:label="CPMedia Camera Preview"
+        android:name="com.cpmedia.camerapreview.CPMediaApplication"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity
+            android:name="org.qtproject.qt5.android.bindings.QtActivity"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|locale|fontScale|keyboard|keyboardHidden|navigation"
+            android:label="CPMedia Camera Preview"
+            android:screenOrientation="landscape"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.lib_name" android:value="-- %%INSERT_APP_LIB_NAME%% --" />
+            <meta-data android:name="android.app.qt_sources_resource_id" android:resource="@array/qt_sources" />
+            <meta-data android:name="android.app.repository" android:value="default" />
+            <meta-data android:name="android.app.qt_libs_resource_id" android:resource="@array/qt_libs" />
+            <meta-data android:name="android.app.bundled_libs_resource_id" android:resource="@array/bundled_libs" />
+            <meta-data android:name="android.app.bundle_local_qt_libs" android:value="-- %%BUNDLE_LOCAL_QT_LIBS%% --" />
+            <meta-data android:name="android.app.use_local_qt_libs" android:value="-- %%USE_LOCAL_QT_LIBS%% --" />
+            <meta-data android:name="android.app.libs_prefix" android:value="/data/local/tmp/qt/" />
+            <meta-data android:name="android.app.load_local_libs_resource_id" android:resource="@array/load_local_libs" />
+            <meta-data android:name="android.app.load_local_jars" android:value="-- %%INSERT_LOCAL_JARS%% --" />
+            <meta-data android:name="android.app.static_init_classes" android:value="-- %%INSERT_INIT_CLASSES%% --" />
+            <meta-data android:name="android.app.arguments" android:value="" />
+            <meta-data android:name="android.app.extract_android_style" android:value="minimal" />
+        </activity>
+    </application>
+</manifest>

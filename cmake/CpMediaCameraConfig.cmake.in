@@ -1,0 +1,19 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(Threads)
+
+if(@CPMEDIA_BUILD_WIDGETS@)
+    if(NOT TARGET Qt5::Widgets)
+        find_package(Qt5 QUIET COMPONENTS Core Gui Widgets OpenGL)
+    endif()
+    if(NOT TARGET Qt5::Widgets)
+        list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}")
+        include(FindCpMediaQt5)
+        cpmedia_find_qt5_via_qmake()
+    endif()
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/CpMediaCameraTargets.cmake")
+
+check_required_components(CpMediaCamera)

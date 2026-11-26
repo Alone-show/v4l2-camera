@@ -6,6 +6,7 @@ option(CPMEDIA_BUILD_WIDGETS "Build the Qt OpenGL preview widget library" ON)
 option(CPMEDIA_BUILD_EXAMPLES "Build the SDK examples" ON)
 option(CPMEDIA_BUILD_TESTS "Build the unit tests" ON)
 option(BUILD_SHARED_LIBS "Build cpmedia-camera as shared libraries" ON)
+option(CPMEDIA_ANDROID_DEBUG_MEDIA_CTL_SU "Use board-provided su for media-ctl in Android Debug builds" OFF)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,6 +36,11 @@ add_library(cpmedia::core ALIAS cpmedia-camera-core)
 
 target_compile_features(cpmedia-camera-core PUBLIC cxx_std_17)
 target_compile_definitions(cpmedia-camera-core PRIVATE CPMEDIA_CAMERA_BUILD)
+if(ANDROID AND CPMEDIA_ANDROID_DEBUG_MEDIA_CTL_SU)
+    target_compile_definitions(cpmedia-camera-core PRIVATE
+        $<$<CONFIG:Debug>:CPMEDIA_ANDROID_MEDIA_CTL_SU>
+    )
+endif()
 target_include_directories(cpmedia-camera-core
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -229,21 +235,24 @@ if(CPMEDIA_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
     target_link_libraries(cpmedia-test-sensor-config PRIVATE cpmedia-camera-core)
     add_test(NAME sensor_config COMMAND cpmedia-test-sensor-config)
 
-    add_executable(cpmedia-test-android-sensor-config
+    set(CPMEDIA_ANDROID_SENSOR_TEST_SOURCES
         tests/test_sensor_config.cpp
         src/core/sensor_configurator.cpp
         src/core/process.cpp
         src/core/log.cpp
         src/core/types.cpp
     )
-    target_include_directories(cpmedia-test-android-sensor-config PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
-    )
-    target_compile_definitions(cpmedia-test-android-sensor-config PRIVATE
-        CPMEDIA_TEST_ANDROID_MEDIA_CTL
-    )
-    target_link_libraries(cpmedia-test-android-sensor-config PRIVATE Threads::Threads)
-    add_test(NAME android_sensor_config COMMAND cpmedia-test-android-sensor-config)
+    foreach(mode IN ITEMS direct su)
+        set(test_target "cpmedia-test-android-sensor-config-${mode}")
+        add_executable(${test_target} ${CPMEDIA_ANDROID_SENSOR_TEST_SOURCES})
+        target_include_directories(${test_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_compile_definitions(${test_target} PRIVATE CPMEDIA_TEST_ANDROID_MEDIA_CTL)
+        if(mode STREQUAL "su")
+            target_compile_definitions(${test_target} PRIVATE CPMEDIA_ANDROID_MEDIA_CTL_SU)
+        endif()
+        target_link_libraries(${test_target} PRIVATE Threads::Threads)
+        add_test(NAME android_sensor_config_${mode} COMMAND ${test_target})
+    endforeach()
 
     add_executable(cpmedia-test-frame
         tests/test_frame.cpp

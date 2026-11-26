@@ -1,5 +1,8 @@
 #pragma once
 
+#include <string>
+#include <vector>
+
 namespace cpmedia {
 namespace camera {
 namespace detail {
@@ -13,6 +16,15 @@ inline constexpr char kMediaCtlExecutable[] = "media-ctl";
 inline constexpr char kDefaultMbusFormat[] = "UYVY8_2X8";
 inline constexpr char kMediaCtlFieldOption[] = " field:none";
 #endif
+
+inline std::vector<std::string> mediaCtlCommand(const std::string &node)
+{
+#if defined(CPMEDIA_ANDROID_MEDIA_CTL_SU)
+    return {"/system/xbin/su", "0", kMediaCtlExecutable, "-d", node};
+#else
+    return {kMediaCtlExecutable, "-d", node};
+#endif
+}
 
 } // namespace detail
 } // namespace camera

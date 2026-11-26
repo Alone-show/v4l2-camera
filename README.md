@@ -176,6 +176,12 @@ cmake --build build/Qt_5_15_2_for_Android_Multi_Abi-Debug --target CPMediaCamera
 产物位于对应构建目录的 `preview-apk/CPMediaCameraPreview-debug.apk`；
 每次打包使用当前 Kit 配置的 `ANDROID_ABI`。
 
+在提供 `/system/xbin/su` 且允许应用调用它的 SPRING2_MIX 调试固件上，
+可在 Qt Creator 的 CMake 配置中设置 `CPMEDIA_ANDROID_DEBUG_MEDIA_CTL_SU=ON`。
+此选项默认关闭，仅在 Android Debug 构建生效。它只用固件现有的 `su` 运行
+`media-ctl`，不会修改设备节点权限，也不会让 APK 的主进程以 root 运行。
+发布版本应通过固件提供的摄像头服务访问受限节点。
+
 Android 构建的 V4L2 core 使用设备上的 `/vendor/bin/media-ctl` 发现拓扑和配置
 上游 pad，沿用拓扑报告的格式名（SPRING2_MIX 上为 `UYVY2X8`），不附加
 `field:none`。Linux 仍使用 PATH 中的 `media-ctl` 和原有语法。

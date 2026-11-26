@@ -99,13 +99,14 @@ std::vector<DeviceInfo> DeviceEnumerator::enumerate()
 
     const std::vector<NodeEntry> mediaNodes = listNodes(R"(^media([0-9]+)$)");
     for (const NodeEntry &node : mediaNodes) {
+        auto command = detail::mediaCtlCommand(node.path);
+        command.emplace_back("-p");
         const detail::ProcessResult result =
-            detail::runProcess({detail::kMediaCtlExecutable, "-d", node.path, "-p"},
-                               kMediaCtlTimeoutMs);
+            detail::runProcess(command, kMediaCtlTimeoutMs);
         if (!result.started || result.timedOut || result.exitCode != 0) {
             std::string message = result.err;
             if (result.exitCode == 127) {
-                message = std::string("could not execute ") + detail::kMediaCtlExecutable;
+                message = std::string("could not execute ") + command.front();
             } else if (message.empty()) {
                 message = "no output";
             }

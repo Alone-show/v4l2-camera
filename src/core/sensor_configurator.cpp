@@ -41,7 +41,10 @@ std::vector<std::string> SensorConfigurator::buildCommand(const DeviceInfo &info
     value << '"' << info.sensorEntity << "\":" << info.sensorPad << " [fmt:" << mbus << '/'
            << width << 'x' << height << detail::kMediaCtlFieldOption << ']';
 
-    return {detail::kMediaCtlExecutable, "-d", info.mediaNode, "-V", value.str()};
+    auto command = detail::mediaCtlCommand(info.mediaNode);
+    command.emplace_back("-V");
+    command.push_back(value.str());
+    return command;
 }
 
 bool SensorConfigurator::execute(const std::vector<std::string> &command, Error *error)
@@ -53,7 +56,7 @@ bool SensorConfigurator::execute(const std::vector<std::string> &command, Error 
     const detail::ProcessResult result = detail::runProcess(command, kMediaCtlTimeoutMs);
     if (!result.started || (!result.timedOut && result.exitCode == 127)) {
         if (error != nullptr) {
-            *error = {ErrorCode::MediaCtlFailed, "media-ctl launch failed"};
+            *error = {ErrorCode::MediaCtlFailed, "Could not execute " + command.front()};
         }
         return false;
     }

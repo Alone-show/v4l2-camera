@@ -19,7 +19,11 @@ void check(bool condition, const char *message)
 std::vector<std::string> expectedCommand(const std::string &node, const std::string &value)
 {
 #ifdef CPMEDIA_TEST_ANDROID_MEDIA_CTL
+#ifdef CPMEDIA_ANDROID_MEDIA_CTL_SU
+    return {"/system/xbin/su", "0", "/vendor/bin/media-ctl", "-d", node, "-V", value + "]"};
+#else
     return {"/vendor/bin/media-ctl", "-d", node, "-V", value + "]"};
+#endif
 #else
     return {"media-ctl", "-d", node, "-V", value + " field:none]"};
 #endif

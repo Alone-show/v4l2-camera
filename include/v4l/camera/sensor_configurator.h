@@ -18,7 +18,7 @@ namespace camera {
 //
 // Formatting typically requires root privileges (or a writable media node).
 // Applications that pre-configure their pipeline can disable this step through
-// CameraSession::Config::configureSensorFormat.
+// CameraManager::Config::configureSensorFormat.
 class V4L_CAM_API SensorConfigurator
 {
 public:

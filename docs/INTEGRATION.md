@@ -22,7 +22,7 @@ cmake --install build
 ## CMake（仅 core，无 Qt）
 
 ```cmake
-find_package(V4lCam 1.0 REQUIRED)
+find_package(V4lCam 2.0 REQUIRED)
 
 add_executable(my_tool main.cpp)
 target_link_libraries(my_tool PRIVATE v4l::Core)
@@ -34,7 +34,7 @@ target_link_libraries(my_tool PRIVATE v4l::Core)
 ## CMake（使用 Qt 预览控件）
 
 ```cmake
-find_package(V4lCam 1.0 REQUIRED)
+find_package(V4lCam 2.0 REQUIRED)
 find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets)
 
 add_executable(my_app main.cpp)
@@ -113,24 +113,31 @@ core 不依赖 Qt，因此无界面使用方只需要交叉编译器和 SDK 本�
 
 | 调用 | 线程 |
 | --- | --- |
-| `start`、`stop`、`setResolution`、`setConfig`、`refreshDevices` | 任一单一线程，内部串行化；禁止在回调中调用 |
+| `CameraManager::start` / `stop` | 每个实例内串行化；禁止在回调中调用 |
 | `FrameCallback` | 各通道的采集线程 |
-| `StateCallback` | 采集线程，或调用 `start` / `stop` 的线程 |
-| `CameraGridView` 绘制 / `QtSessionAdapter` 信号 | Qt GUI 线程 |
+| `ErrorCallback` | 采集线程，或调用 `start` 的线程 |
+| `CameraGridView` 绘制 / `clear` | Qt GUI 线程 |
 
 `Frame` 句柄线程安全且带引用计数；最后一个句柄释放时 buffer 归还驱动。
-`CameraSession` 只暴露一个 frame callback 和一个 state callback；预览控件占用
-frame callback 槽位，因此在接入其他消费者前必须调用 `setSession(nullptr)` 解绑。
+每个 `CameraManager` 提供一个帧回调和一个错误回调。应用可以在自己的帧回调中调用线程安全的
+`CameraGridView::submitFrame(cell, frame)`；先停止提交、清空控件，再停止零拷贝采集。
+
+## 从 SDK 1.x 迁移
+
+- 用 `CameraManager::devices()` 获取排序后的可用设备列表。为每路创建一个 `CameraManager(index, devices)`。
+- 把原来的整组启停改成对实例逐个调用。分辨率在 `start(config)` 时传入；切换时先停止对应实例。
+- 把 `stats(channel)` 换为该实例的 `stats()`，把 `channelDevice(channel)` 换为 `device().videoNode`。
+- 原 `setSession()` 改为在回调中向指定格子 `submitFrame()`；Qt 错误 UI 可通过 `QMetaObject::invokeMethod` 投递到 GUI 线程。
 
 ## 旧 API 映射
 
 | 旧符号（SDK 化之前） | 新符号 |
 | --- | --- |
 | `V4l2DeviceInfo` | `v4l::camera::DeviceInfo` |
-| `V4l2DeviceMonitor::discover()` | `DeviceEnumerator::enumerate()` / `CameraSession::devices()` |
+| `V4l2DeviceMonitor::discover()` | `DeviceEnumerator::enumerate()` / `CameraManager::devices()` |
 | `SensorFormatConfigurer::resolutionCommand()` | `SensorConfigurator::buildCommand()` |
 | `SensorFormatConfigurer::execute()` | `SensorConfigurator::execute()` |
 | `V4l2Capture` | `VideoSource` |
 | `V4l2Capture::DmabufFrame` | `Frame`（零拷贝：`dmaBufFd()`） |
-| `CameraGridView` + `MainWindow` 编排 | `CameraSession` |
+| `CameraGridView` + `MainWindow` 编排 | 应用持有多个 `CameraManager` |
 | `MainWindow` | `examples/preview-app`（仅示例壳） |

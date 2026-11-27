@@ -1,4 +1,4 @@
-#include <v4l/camera/camera_session.h>
+#include <v4l/camera/camera_manager.h>
 #include <v4l/camera/version.h>
 
 #include <cstdio>
@@ -11,13 +11,9 @@ int main()
         return 1;
     }
 
-    v4l::camera::CameraSession session;
-    v4l::camera::CameraSession::Config config;
-    config.channelCount = 3;
-    session.setConfig(config);
-
-    if (session.channelCount() != 3) {
-        std::fprintf(stderr, "channel count mismatch\n");
+    v4l::camera::CameraManager camera(7, {});
+    if (camera.index() != 7 || camera.isRunning()) {
+        std::fprintf(stderr, "unexpected camera state\n");
         return 1;
     }
 

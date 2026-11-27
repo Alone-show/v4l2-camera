@@ -1,6 +1,6 @@
 # v4l-cam SDK 开发者文档
 
-- SDK 版本：1.0.0
+- SDK 版本：2.0.0
 - 适用平台：Linux V4L2（aarch64 / x86_64）
 - 语言标准：C++17
 - 文档范围：公共 API、使用方法、集成方式、线程模型、故障排查
@@ -14,7 +14,7 @@ v4l-cam SDK 提供多通道 V4L2 相机采集能力：
 
 - 自动发现 `/dev/video*` 采集节点，并通过 media controller 拓扑解析上游 sensor。
 - 通过 `media-ctl` 配置 sensor 的 mbus 格式，支持多通道共享同一 sensor 时按 pad 去重。
-- 单通道采集（`VideoSource`）与多通道编排（`CameraSession`）两层 API。
+- `CameraManager(index)` 按索引管理单路设备；需要多路时由调用方持有多个实例。
 - NV12 采集，支持 dma-buf 零拷贝（EGLImage / `GL_TEXTURE_EXTERNAL_OES`）和 CPU 拷贝兜底。
 - 可选的 Qt 预览控件（`CameraGridView`），负责 4×2 或自定义网格渲染。
 - 公共 API 不抛异常，错误通过返回值和回调传递。
@@ -101,8 +101,8 @@ cmake --build build-aarch64 -j"$(nproc)"
 
 ```text
 <prefix>/include/v4l/camera/*.h
-<prefix>/lib/libv4l-cam-core.so.1.0.0
-<prefix>/lib/libv4l-cam-widgets.so.1.0.0
+<prefix>/lib/libv4l-cam-core.so.2.0.0
+<prefix>/lib/libv4l-cam-widgets.so.2.0.0
 <prefix>/lib/cmake/V4lCam/V4lCamConfig.cmake
 <prefix>/lib/cmake/V4lCam/V4lCamTargets.cmake
 <prefix>/lib/pkgconfig/v4l-cam-core.pc
@@ -122,91 +122,35 @@ CMake target：
 ### 4.1 最小 core 程序
 
 ```cpp
-#include <v4l/camera/camera_session.h>
+#include <v4l/camera/camera_manager.h>
 
-#include <chrono>
 #include <cstdio>
-#include <thread>
 
 int main()
 {
-    v4l::camera::CameraSession session;
-
-    v4l::camera::CameraSession::Config config;
-    config.channelCount = 8;
-    config.width = 1280;
-    config.height = 720;
-    config.bufferMode = v4l::camera::BufferMode::Auto;
-    session.setConfig(config);
-
-    session.setFrameCallback([](int channel, v4l::camera::Frame frame) {
-        // 消费帧；帧句柄析构时自动归还 buffer。
-        // 这里仅统计，直接丢弃。
-        (void)channel;
-        frame.release();
+    v4l::camera::CameraManager camera(7); // 第 8 个可用节点
+    camera.setFrameCallback([](v4l::camera::Frame frame) {
+        // 消费帧；最后一个帧句柄析构时归还 buffer。
     });
 
-    session.setStateCallback([](int channel, v4l::camera::ChannelState state,
-                                const v4l::camera::Error &error) {
-        if (state == v4l::camera::ChannelState::Error) {
-            std::fprintf(stderr, "channel %d: %s\n", channel, error.message.c_str());
-        }
+    camera.setErrorCallback([](const v4l::camera::Error &error) {
+        std::fprintf(stderr, "%s\n", error.message.c_str());
     });
 
-    if (!session.start()) {
-        std::fprintf(stderr, "no channel started\n");
+    if (!camera.start()) {
         return 1;
     }
-
-    while (session.minFramesCaptured() < 30) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
-
-    for (int ch = 0; ch < session.channelCount(); ++ch) {
-        const v4l::camera::ChannelStats stats = session.stats(ch);
-        std::printf("ch=%d dev=%s frames=%d zero_copy=%d\n", ch,
-                    session.channelDevice(ch).c_str(), stats.frames, stats.zeroCopy ? 1 : 0);
-    }
-
-    session.stop();
+    // 应用继续运行并接收帧，然后停止。采满 30 帧的完整示例见 minimal-core。
+    camera.stop();
     return 0;
 }
 ```
 
 ### 4.2 Qt 预览窗口
 
-```cpp
-#include <v4l/camera/camera_grid_view.h>
-#include <v4l/camera/camera_session.h>
-
-#include <QApplication>
-
-int main(int argc, char **argv)
-{
-    QApplication app(argc, argv);
-
-    v4l::camera::CameraSession session;
-    v4l::camera::CameraSession::Config config;
-    config.channelCount = 8;
-    config.width = 1280;
-    config.height = 720;
-    session.setConfig(config);
-
-    v4l::camera::CameraGridView view;
-    view.setGrid(4, 2);      // 列 × 行
-    view.setSession(&session);
-    view.resize(1280, 720);
-    view.show();
-
-    session.start();
-    const int rc = app.exec();
-
-    // 顺序很重要：先停止采集并解绑 widget，再销毁 session。
-    session.stop();
-    view.setSession(nullptr);
-    return rc;
-}
-```
+参见 [`examples/preview-app/mainwindow.cpp`](../examples/preview-app/mainwindow.cpp)。
+应用持有多个 `CameraManager`，在各自的帧回调中调用 `view.submitFrame(cell, frame)`。
+停止预览时先同步禁止提交帧，再在 GUI 线程 `view.clear()`，最后停止采集。
 
 ### 4.3 单通道 `VideoSource`
 
@@ -259,18 +203,15 @@ source.stop();
 2. 扫描 `/dev/media*`，执行 `media-ctl -d <node> -p`。
 3. 解析 entity、pad、link，从每个采集节点沿使能链路向上游找到 sensor。
 
-### 5.2 通道分配
+### 5.2 按索引选设备
 
-自动模式按 video 节点编号升序分配 usable 节点，最多 `channelCount` 路；节点不足的通道
-保持空设备（`channelDevice()` 返回空字符串），不会报错。
-
-显式模式通过 `Config::deviceOverride` 指定节点顺序；此时即使节点没有 sensor 信息也会尝试采集
-（并跳过 sensor 格式配置）。
+`CameraManager::devices()` 返回按 video 节点编号升序排列的 usable 节点，从 `0` 开始编号。
+同一批实例可以传入同一份设备快照。`CameraManager::devices(paths)` 可显式指定路径顺序，
+即使节点没有 sensor 信息也会尝试采集（并跳过 sensor 格式配置）。
 
 ### 5.3 Sensor 格式配置
 
-`CameraSession::start()` 在启动采集前，对每个不同的
-`(mediaNode, sensorEntity, sensorPad)` 执行一次：
+`CameraManager::start()` 默认在启动采集前配置其上游 `(mediaNode, sensorEntity, sensorPad)`：
 
 ```text
 media-ctl -d <mediaNode> -V '"<sensorEntity>":<pad> [fmt:<mbus>/<w>x<h> field:none]'
@@ -279,7 +220,7 @@ media-ctl -d <mediaNode> -V '"<sensorEntity>":<pad> [fmt:<mbus>/<w>x<h> field:no
 Android 构建会在命令前加上 `/system/xbin/su 0`，使用固件提供的 `su` 执行
 `/vendor/bin/media-ctl`。
 
-多个 `/dev/video*` 共享同一个 sensor pad 时只配置一次。
+多个自动配置的实例共用一个上游 pad 时，相同格式复用；pad 正在使用时启动不同格式会报错。
 
 不需要 SDK 配置格式时：
 
@@ -512,53 +453,34 @@ void setErrorCallback(ErrorCallback callback);
 - `width()/height()` 在停止后归零。
 - 错误回调可能在调用 `start()` 的线程或采集线程触发。
 
-### 6.7 `CameraSession`
+### 6.7 `CameraManager`
 
 #### `struct Config`
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
-| `channelCount` | 8 | 通道数 |
-| `deviceOverride` | 空 | 显式设备列表；空表示自动分配 |
-| `width` | 1280 | 采集宽度 |
-| `height` | 720 | 采集高度 |
-| `bufferMode` | `Auto` | 缓冲模式 |
-| `bufferCount` | 4 | 每通道缓冲数 |
+| `capture` | `CaptureConfig{}` | 尺寸、缓冲模式、缓冲数等采集参数 |
 | `configureSensorFormat` | `true` | 是否调用 `media-ctl` |
 
 #### 方法
 
 | 方法 | 说明 | 阻塞 |
 | --- | --- | --- |
-| `void setConfig(const Config &)` | 设置配置；运行中调用只更新下次启动使用的值 | 否 |
-| `Config config() const` | 读取当前配置 | 否 |
-| `void refreshDevices()` | 重新发现设备并重新分配通道；建议停止时调用 | 是 |
-| `std::vector<DeviceInfo> devices() const` | 返回缓存结果；首次调用触发发现 | 可能 |
-| `bool start()` | 配置 sensor（可关闭）并启动所有已分配通道 | 是 |
-| `void stop()` | 停止所有通道并等待线程退出 | 是 |
-| `bool isRunning() const` | 会话是否处于已启动状态（至少一路启动成功，直到 `stop()`） | 否 |
-| `bool setResolution(int w, int h)` | 运行中则停止、重配 sensor、重启；停止时只更新配置 | 是 |
-| `int channelCount() const` | 配置的通道数 | 否 |
-| `int assignedChannelCount() const` | 实际分配了设备的通道数 | 否 |
-| `std::string channelDevice(int) const` | 通道对应节点；无效通道返回空串 | 否 |
-| `ChannelStats stats(int) const` | 通道统计 | 否 |
-| `int minFramesCaptured() const` | 已分配通道中的最小帧数 | 否 |
-| `void setFrameCallback(FrameCallback)` | 设置帧回调（单一消费者） | 否 |
-| `void setStateCallback(StateCallback)` | 设置状态回调 | 否 |
-
-`start()` 返回值：
-
-- `true`：至少一路进入 Streaming。
-- `false`：配置非法、没有可用设备、sensor 配置失败，或所有通道启动失败。
-
-`setResolution()` 在停止状态下调用只记录新尺寸，下一次 `start()` 生效。
+| `CameraManager(index)` | 发现设备并绑定指定位置 | 是 |
+| `CameraManager(index, devices)` | 从已有列表中绑定指定位置 | 否 |
+| 静态 `devices(paths = {})` | 发现可用设备，或按指定路径补充元数据 | 是 |
+| `bool start()` / `bool start(const Config &)` | 只启动本路。失败详情见错误回调或 `stats().lastError` | 是 |
+| `void stop()` | 停止本路并等待线程退出 | 是 |
+| `isRunning()` / `stats()` | 本路状态和统计 | 否 |
+| `index()` / `device()` | 选中的索引和设备信息 | 否 |
+| `setFrameCallback()` / `setErrorCallback()` | 分别设置本路的帧和错误回调 | 否 |
 
 ### 6.8 `CameraGridView`
 
 ```cpp
 explicit CameraGridView(QWidget *parent = nullptr);
 
-void setSession(CameraSession *session);
+void submitFrame(int cell, Frame frame);
 void setGrid(int columns, int rows);
 
 int columns() const;
@@ -569,23 +491,14 @@ void clear();
 ```
 
 - 默认网格为 4×2。
-- `setSession()` 会占用 session 的 frame callback；同一时刻只能有一个帧消费者。
-- `clear()` 丢弃未绘制帧并释放 GL 资源（纹理、EGLImage），用于停止/切换分辨率后清屏。
-- widget 与 session 的销毁顺序：先 `setSession(nullptr)`，再销毁任一方。
+- `submitFrame()` 可从采集线程调用，网格位置由应用指定。
+- 停止提交后，在 GUI 线程调用 `clear()` 释放帧和 GL 资源，再停止采集。
 - 每个通道保留最新一帧用于重绘；零拷贝模式下会持有一个驱动 buffer。
 
-### 6.9 `QtSessionAdapter`
+### 6.9 在 Qt 中显示错误
 
-```cpp
-explicit QtSessionAdapter(CameraSession *session, QObject *parent = nullptr);
-
-signals:
-    void channelStateChanged(int channel, int state, const QString &message);
-```
-
-- 把 `CameraSession::setStateCallback()` 的回调转到 adapter 所属线程（通常是 GUI 线程）。
-- `state` 是 `ChannelState` 的整数值；`channel == -1` 表示会话级错误。
-- 使用该 adapter 后，不要再给同一个 session 设置自定义 state callback。
+将 `CameraManager::ErrorCallback` 的 UI 更新用 `QMetaObject::invokeMethod` 和
+`Qt::QueuedConnection` 投递到 GUI 线程。
 
 ---
 
@@ -595,17 +508,15 @@ signals:
 
 | 操作/回调 | 执行线程 |
 | --- | --- |
-| `start/stop/setResolution/setConfig/refreshDevices` | 任一单一线程；内部串行化 |
+| `start/stop` | 每个实例内串行化 |
 | `FrameCallback` | 对应通道的采集线程 |
-| `StateCallback` | 采集线程，或调用 `start/stop` 的线程 |
+| `ErrorCallback` | 采集线程，或调用 `start()` 的线程 |
 | `CameraGridView::paintGL` | Qt GUI 线程 |
-| `QtSessionAdapter` 信号 | adapter 所属线程 |
 
 禁止事项：
 
-- 不要在 frame/state 回调里调用 `start()`、`stop()`、`setResolution()`（可能自锁）。
-- 不要在回调里销毁 `CameraSession`。
-- 不要在没有解绑 widget 的情况下销毁 session。
+- 不要在回调里调用 `start()`、`stop()` 或销毁 `CameraManager`（可能自锁）。
+- 停止向 widget 提交帧后才能销毁 widget。
 
 ### 7.2 零拷贝帧导入 EGLImage
 
@@ -669,7 +580,7 @@ void drawFrame(const v4l::camera::Frame &frame, GLuint texture, EGLDisplay displ
 ### 7.3 CPU 拷贝模式
 
 ```cpp
-config.bufferMode = v4l::camera::BufferMode::Copy;
+config.capture.bufferMode = v4l::camera::BufferMode::Copy;
 ```
 
 - `Frame::data()` 是 packed NV12，`stride == width`。
@@ -679,34 +590,24 @@ config.bufferMode = v4l::camera::BufferMode::Copy;
 ### 7.4 分辨率切换
 
 ```cpp
-// 运行中：停止 → 重配 sensor → 重启所有通道
-session.setResolution(1920, 1080);
-
-// 停止中：只更新配置
-session.setResolution(1920, 1080);
-session.start();
+// 已释放本路零拷贝帧后，停止并以新配置启动同一设备。
+camera.stop();
+config.capture.width = 1920;
+config.capture.height = 1080;
+camera.start(config);
 ```
 
 切换后：
 
 - 帧计数从 0 重新开始。
 - `Frame::streamGeneration()` 递增，消费端应使旧 EGLImage 缓存失效。
-- 预览控件应先 `clear()`（`CameraGridView` 内部会在绘制时处理）。
+- 预览控件应在停止提交帧后、停流前调用 `clear()`。
 
 ### 7.5 错误处理建议
 
 ```cpp
-session.setStateCallback([&](int channel,
-                             v4l::camera::ChannelState state,
-                             const v4l::camera::Error &error) {
-    if (state != v4l::camera::ChannelState::Error) {
-        return;
-    }
-    if (channel < 0) {
-        // 会话级：无设备 / media-ctl 失败 / 全部启动失败
-    } else {
-        // 单通道失败
-    }
+camera.setErrorCallback([](const v4l::camera::Error &error) {
+    // 处理这一路的启动或采集错误。
 });
 ```
 
@@ -731,7 +632,7 @@ Debug 级别包含设备发现拓扑和 `media-ctl` 命令，适合排障时临�
 ### 8.1 CMake（core）
 
 ```cmake
-find_package(V4lCam 1.0 REQUIRED)
+find_package(V4lCam 2.0 REQUIRED)
 
 add_executable(my_tool main.cpp)
 target_link_libraries(my_tool PRIVATE v4l::Core)
@@ -744,7 +645,7 @@ cmake -S . -B build -DCMAKE_PREFIX_PATH=/opt/v4l-cam
 ### 8.2 CMake（widgets）
 
 ```cmake
-find_package(V4lCam 1.0 REQUIRED)
+find_package(V4lCam 2.0 REQUIRED)
 find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets)
 
 add_executable(my_app main.cpp)
@@ -825,7 +726,7 @@ v4l_cam_find_qt5_via_qmake()
 | 1080p 部分通道 0 帧 | 设备带宽/CSI-2 通道限制 | 降低分辨率或减少通道；用旧版程序做 A/B |
 | `QOpenGLWidget is not supported on this platform` | 使用了 offscreen 平台 | 用真实 X/Wayland 显示运行预览 |
 | 交叉构建找不到 Qt5 | sysroot 无 Qt5 CMake 包 | 使用 SDK 的 toolchain 文件或设置 `V4L_CAM_QMAKE_HINT` |
-| 运行时报 `libv4l-cam-core.so.1` 找不到 | 未设置库路径 | 设置 `LD_LIBRARY_PATH` 或安装到系统库目录 |
+| 运行时报 `libv4l-cam-core.so.2` 找不到 | 未设置库路径 | 设置 `LD_LIBRARY_PATH` 或安装到系统库目录 |
 | `Frame` 回调后再使用 fd 崩溃 | 零拷贝帧跨 `stop()` 持有 | 停止前释放帧；使用拷贝模式或先 `clear()` |
 | 一个通道失败但其他正常 | 设备/链路问题 | 通过 `stats(ch).lastError` 定位 |
 
@@ -835,8 +736,8 @@ v4l_cam_find_qt5_via_qmake()
 
 - 版本宏：`V4L_CAM_VERSION_MAJOR/MINOR/PATCH`、`V4L_CAM_VERSION_STRING`
 - 运行时：`v4l::camera::versionString()`
-- SONAME：`libv4l-cam-core.so.1`、`libv4l-cam-widgets.so.1`
-- `find_package(V4lCam 1.0)` 使用 `SameMajorVersion` 兼容策略。
+- SONAME：`libv4l-cam-core.so.2`、`libv4l-cam-widgets.so.2`
+- `find_package(V4lCam 2.0)` 使用 `SameMajorVersion` 兼容策略。
 
 ABI 说明：
 
@@ -857,7 +758,7 @@ ABI 说明：
 2. 仅 NV12、多平面单平面采集。
 3. `media-ctl` 为外部进程依赖；格式配置通常需要 root。Android 上通过固件提供的
    `/system/xbin/su` 执行，缺少 `su` 时发现和配置都会失败。
-4. 每个 `CameraSession` 只支持一个 frame callback。
+4. 每个 `CameraManager` 只支持一个帧回调。
 5. 零拷贝帧不能跨 `stop()` 使用。
 6. 拷贝模式每帧分配缓冲，未做 buffer pool。
 

@@ -1,7 +1,5 @@
 #include "v4l/camera/camera_grid_view.h"
 
-#include "v4l/camera/camera_session.h"
-
 #include <QOpenGLShaderProgram>
 
 #include <algorithm>
@@ -108,51 +106,19 @@ CameraGridView::CameraGridView(QWidget *parent)
 
 CameraGridView::~CameraGridView()
 {
-    if (m_session != nullptr) {
-        m_session->setFrameCallback(nullptr);
-    }
-    if (context() != nullptr) {
-        makeCurrent();
-        resetGlResources();
-        doneCurrent();
-    }
+    clear();
 }
 
 void CameraGridView::syncChannels()
 {
-    int required = channelCount();
-    if (m_session != nullptr) {
-        required = std::max(required, m_session->channelCount());
-    }
+    const int required = channelCount();
     while (static_cast<int>(m_channels.size()) < required) {
         m_channels.push_back(std::unique_ptr<ChannelGl>(new ChannelGl));
     }
 
     std::lock_guard<std::mutex> lock(m_mutex);
-    if (m_pending.size() < m_channels.size()) {
-        m_pending.resize(m_channels.size());
-        m_last.resize(m_channels.size());
-    }
-}
-
-void CameraGridView::setSession(CameraSession *session)
-{
-    if (m_session == session) {
-        return;
-    }
-    if (m_session != nullptr) {
-        m_session->setFrameCallback(nullptr);
-    }
-
-    m_session = session;
-    syncChannels();
-
-    if (m_session != nullptr) {
-        m_session->setFrameCallback([this](int channel, Frame frame) {
-            onFrame(channel, std::move(frame));
-        });
-    }
-    update();
+    m_pending.resize(required);
+    m_last.resize(required);
 }
 
 void CameraGridView::setGrid(int columns, int rows)
@@ -165,12 +131,18 @@ void CameraGridView::setGrid(int columns, int rows)
     }
     m_columns = columns;
     m_rows = rows;
-    syncChannels();
     clear();
+    syncChannels();
 }
 
 void CameraGridView::clear()
 {
+    if (isValid()) {
+        makeCurrent();
+        glFinish();
+        resetGlResources();
+        doneCurrent();
+    }
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         for (Frame &frame : m_pending) {
@@ -180,24 +152,22 @@ void CameraGridView::clear()
             frame.release();
         }
     }
-    m_glReset.store(true);
     update();
 }
 
-void CameraGridView::onFrame(int channel, Frame frame)
+void CameraGridView::submitFrame(int cell, Frame frame)
 {
-    if (channel < 0) {
+    if (cell < 0) {
         return;
     }
 
     {
         std::lock_guard<std::mutex> lock(m_mutex);
-        const std::size_t required = static_cast<std::size_t>(channel) + 1;
-        if (m_pending.size() < required) {
-            m_pending.resize(required);
-            m_last.resize(required);
+        const auto index = static_cast<std::size_t>(cell);
+        if (index >= m_pending.size()) {
+            return;
         }
-        m_pending[static_cast<std::size_t>(channel)] = std::move(frame);
+        m_pending[index] = std::move(frame);
     }
     scheduleUpdate();
 }
@@ -394,10 +364,6 @@ bool CameraGridView::ensureExtTexture(ChannelGl &channel, const Frame &frame)
 
 void CameraGridView::paintGL()
 {
-    if (m_glReset.exchange(false)) {
-        resetGlResources();
-    }
-
     glClearColor(0.05F, 0.05F, 0.05F, 1.0F);
     glClear(GL_COLOR_BUFFER_BIT);
 

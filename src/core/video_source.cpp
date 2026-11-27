@@ -28,6 +28,7 @@ namespace {
 
 constexpr int kPollTimeoutMs = 1000;
 constexpr int kMaxBufferCount = 32;
+std::atomic<std::uint64_t> g_streamGeneration{0};
 
 bool xioctl(int fd, unsigned long request, void *arg)
 {
@@ -94,7 +95,7 @@ private:
                    Error *error);
     void teardownLocked();
     void captureLoop(bool dmabuf);
-    void queueBuffer(int index);
+    void queueBuffer(int index, std::uint64_t generation = 0);
     void reportError(const Error &error);
     VideoSource::FrameCallback frameCallback() const;
 
@@ -155,7 +156,7 @@ bool VideoSourceImpl::start(const std::string &devicePath, const CaptureConfig &
         return false;
     }
 
-    m_generation.fetch_add(1);
+    m_generation.store(g_streamGeneration.fetch_add(1) + 1);
     m_running.store(true);
     const bool zeroCopy = m_zeroCopy.load();
     m_thread = std::thread(&VideoSourceImpl::captureLoop, this, zeroCopy);
@@ -385,9 +386,12 @@ void VideoSourceImpl::reportError(const Error &error)
     }
 }
 
-void VideoSourceImpl::queueBuffer(int index)
+void VideoSourceImpl::queueBuffer(int index, std::uint64_t generation)
 {
     std::lock_guard<std::mutex> ioLock(m_ioMutex);
+    if (generation != 0 && (!m_running.load() || generation != m_generation.load())) {
+        return;
+    }
     if (m_fd < 0 || index < 0 || index >= static_cast<int>(m_buffers.size())) {
         return;
     }
@@ -478,9 +482,9 @@ void VideoSourceImpl::captureLoop(bool dmabuf)
             state->bufferIndex = index;
 
             std::weak_ptr<VideoSourceImpl> weak = weak_from_this();
-            state->releaseFn = [weak, index] {
+            state->releaseFn = [weak, index, generation = state->generation] {
                 if (auto self = weak.lock()) {
-                    self->queueBuffer(index);
+                    self->queueBuffer(index, generation);
                 }
             };
 

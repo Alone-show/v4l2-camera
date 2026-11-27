@@ -9,8 +9,8 @@ SDK 分为两个库：
 
 | 库 | 依赖 | 内容 |
 | --- | --- | --- |
-| `v4l-cam-core` | 仅 libc / libstdc++ / pthread | 设备发现、sensor 格式、`VideoSource`、`CameraSession`、`Frame` |
-| `v4l-cam-widgets`（可选） | Qt 5 Widgets/OpenGL + core | `CameraGridView` 预览控件、`QtSessionAdapter` |
+| `v4l-cam-core` | 仅 libc / libstdc++ / pthread | 设备发现、sensor 格式、`CameraManager`、`VideoSource`、`Frame` |
+| `v4l-cam-widgets`（可选） | Qt 5 Widgets/OpenGL + core | `CameraGridView` 预览控件 |
 
 core 库的公共头文件和链接接口中**不包含任何 Qt 依赖**，因此可以被非 Qt 服务和工具直接使用。
 
@@ -57,7 +57,7 @@ cmake --install build --prefix /opt/v4l-cam
 | `V4L_CAM_BUILD_WIDGETS` | `ON` | 构建 `v4l-cam-widgets` 和预览程序 |
 | `V4L_CAM_BUILD_EXAMPLES` | `ON` | 构建 `V4lCamPreview`、`v4l-cam-headless-capture`、`v4l-cam-minimal-core` |
 | `V4L_CAM_BUILD_TESTS` | `ON` | 构建单元测试（交叉编译时自动禁用） |
-| `BUILD_SHARED_LIBS` | `ON` | 构建共享库，SONAME 为 `libv4l-cam-*.so.1` |
+| `BUILD_SHARED_LIBS` | `ON` | 构建共享库，SONAME 为 `libv4l-cam-*.so.2` |
 
 ### 交叉编译（cpdevice aarch64）
 
@@ -75,18 +75,16 @@ cmake --build build-aarch64 -j"$(nproc)"
 ## 快速开始（仅 core）
 
 ```cpp
-#include <v4l/camera/camera_session.h>
+#include <v4l/camera/camera_manager.h>
 
-v4l::camera::CameraSession session;
+using namespace v4l::camera;
 
-v4l::camera::CameraSession::Config config;
-config.channelCount = 8;
-config.width = 1920;
-config.height = 1080;
-config.bufferMode = v4l::camera::BufferMode::Auto;
-session.setConfig(config);
+CameraManager camera(7); // 从 0 开始：第 8 个可用采集节点
+CameraManager::Config config;
+config.capture.width = 1920;
+config.capture.height = 1080;
 
-session.setFrameCallback([](int channel, v4l::camera::Frame frame) {
+camera.setFrameCallback([](Frame frame) {
     if (frame.isZeroCopy()) {
         // 在渲染线程中将 frame.dmaBufFd() 导入为 EGLImage
     } else {
@@ -95,40 +93,39 @@ session.setFrameCallback([](int channel, v4l::camera::Frame frame) {
     // 最后一个 Frame 句柄释放时，驱动 buffer 自动归还
 });
 
-session.setStateCallback([](int channel, v4l::camera::ChannelState state,
-                            const v4l::camera::Error &error) {
-    if (state == v4l::camera::ChannelState::Error) {
-        // channel == -1 表示会话级错误
-    }
+camera.setErrorCallback([](const Error &error) {
+    // 记录 error.message。
 });
 
-session.start();
-// ...
-session.stop();
+if (camera.start(config)) {
+    // 应用运行期间仅此设备采集。
+    camera.stop();
+}
 ```
+
+`CameraManager::devices()` 列出索引与 `/dev/videoN` 的映射；索引不等于设备编号。
+创建多路实例时，可将同一份列表传给 `CameraManager(index, devices)`，每路独立启停。
+2.0 用此接口替换了 `CameraSession`；使用旧接口的应用需要重新编译并迁移。
 
 ### 预览控件
 
 ```cpp
 #include <v4l/camera/camera_grid_view.h>
-#include <v4l/camera/camera_session.h>
 
-CameraSession session;
-CameraGridView *view = new CameraGridView(parent);
+auto *view = new v4l::camera::CameraGridView(parent);
 view->setGrid(4, 2);
-view->setSession(&session);
+camera.setFrameCallback([view](v4l::camera::Frame frame) {
+    view->submitFrame(7, frame); // 第 8 格；与采集设备索引可独立设置
+});
 ```
 
-`CameraGridView::setSession()` 会占用 session 唯一的 frame callback。
-控件挂载期间不要再设置其他 frame callback；销毁任一方之前先调用
-`view->setSession(nullptr)`。
+完整预览示例见 [`examples/preview-app`](examples/preview-app)：停止时先同步停止向控件提交帧，
+再在 GUI 线程调用 `view->clear()` 释放缓存帧，最后停止采集。
 
 ## 线程与帧生命周期
 
-- `start()` / `stop()` / `setResolution()` / `setConfig()` / `refreshDevices()`
-  内部串行化，禁止在回调中调用。
-- 帧回调在对应通道的采集线程执行；状态回调在采集线程或调用
-  `start()` / `stop()` 的线程执行。
+- `start()` / `stop()` 在单个实例内串行化，禁止在回调中调用。
+- 帧回调在对应相机的采集线程执行；错误回调也可能在调用 `start()` 的线程执行。
 - `Frame` 是可拷贝的引用计数句柄。拷贝模式持有紧凑 NV12 数据
   （`data()`，`stride() == width()`）；零拷贝模式持有驱动 buffer，
   通过 `dmaBufFd()` 暴露。
@@ -154,8 +151,9 @@ view->setSession(&session);
 # 无 Qt 的 headless 工具，参数相同
 ./build/v4l-cam-headless-capture --resolution 1080 --frames 30
 
-# 最小示例：设备发现 + 单路采集
+# 最小示例：设备发现 + 按索引单路采集（默认 0）
 ./build/v4l-cam-minimal-core
+./build/v4l-cam-minimal-core 7
 ```
 
 `V4lCamPreview` 保留原有 CLI、输出行（`TEST_START`、`TEST_OK`、
@@ -225,6 +223,9 @@ adb shell '/data/local/tmp/v4l-cam-headless-capture --resolution 720 --frames 30
 adb shell '/data/local/tmp/v4l-cam-headless-capture --resolution 1080 --frames 30 --devices /dev/video0,/dev/video1,/dev/video2,/dev/video3,/dev/video5,/dev/video6'
 ```
 
+多路一起启动时，示例先用 `SensorConfigurator::apply()` 配置全部选定端口，再给各路
+`CameraManager::start()` 传入 `configureSensorFormat = false`。板卡上的部分解码器在任一路开流后会拒绝配置其他端口。
+
 运行进程需要访问 `/dev/media*`、`/dev/v4l-subdev*` 和 `/dev/video*`，
 并能执行 vendor 工具。测试前请关闭其他占用摄像头的应用；普通 APK 的
 `CAMERA` 权限不等同于直接访问这些节点的权限。
@@ -247,11 +248,11 @@ CMake、pkg-config 和 qmake 集成方式（含可选的 Qt widgets 组件）见
 - 采集要求多平面流式接口（`V4L2_CAP_VIDEO_CAPTURE_MPLANE`）和单平面 NV12，
   与 Rockchip `rkcif` 节点的行为一致。
 - `media-ctl` 以外部进程方式调用。如果流水线已由其他组件配置，可设置
-  `CameraSession::Config::configureSensorFormat = false`。
+  `CameraManager::Config::configureSensorFormat = false`。
 - 固定的 8 通道 / 4×2 布局已移除：session 通道数和控件网格
   （`setGrid(columns, rows)`）均可配置。
 
 ## 版本
 
-SDK 版本 `1.0.0`（`include/v4l/camera/version.h`，SONAME `.so.1`）。
+SDK 版本 `2.0.0`（`include/v4l/camera/version.h`，SONAME `.so.2`）。
 预览程序保留自己的 `2.0.0` 应用版本号。

@@ -1,6 +1,6 @@
 # v4l-cam SDK 接口文档
 
-- SDK 版本：1.0.0
+- SDK 版本：2.0.0
 - 命名空间：`v4l::camera`
 - 语言标准：C++17
 - 头文件根目录：`include/v4l/camera/`
@@ -37,9 +37,8 @@
 | `v4l/camera/sensor_configurator.h` | core | types |
 | `v4l/camera/frame.h` | core | 标准库 |
 | `v4l/camera/video_source.h` | core | frame、types |
-| `v4l/camera/camera_session.h` | core | frame、types |
-| `v4l/camera/camera_grid_view.h` | widgets | Qt5 Widgets/OpenGL、frame、camera_session |
-| `v4l/camera/qt_session_adapter.h` | widgets | Qt5 Core、camera_session |
+| `v4l/camera/camera_manager.h` | core | frame、types |
+| `v4l/camera/camera_grid_view.h` | widgets | Qt5 Widgets/OpenGL、frame |
 
 所有 core 头文件都只包含标准库，不包含 Qt。
 
@@ -50,10 +49,10 @@
 ### 3.1 版本宏（`version.h`）
 
 ```cpp
-#define V4L_CAM_VERSION_MAJOR 1
+#define V4L_CAM_VERSION_MAJOR 2
 #define V4L_CAM_VERSION_MINOR 0
 #define V4L_CAM_VERSION_PATCH 0
-#define V4L_CAM_VERSION_STRING "1.0.0"
+#define V4L_CAM_VERSION_STRING "2.0.0"
 
 namespace v4l::camera {
 V4L_CAM_API const char *versionString() noexcept;
@@ -62,7 +61,7 @@ V4L_CAM_API const char *versionString() noexcept;
 
 | 接口 | 返回 | 说明 |
 | --- | --- | --- |
-| `versionString()` | `"1.0.0"` | 运行时版本字符串，指针静态有效 |
+| `versionString()` | `"2.0.0"` | 运行时版本字符串，指针静态有效 |
 
 ### 3.2 导出宏（`export.h`）
 
@@ -75,8 +74,8 @@ V4L_CAM_API const char *versionString() noexcept;
 
 | 库 | SONAME |
 | --- | --- |
-| core | `libv4l-cam-core.so.1` |
-| widgets | `libv4l-cam-widgets.so.1` |
+| core | `libv4l-cam-core.so.2` |
+| widgets | `libv4l-cam-widgets.so.2` |
 
 ---
 
@@ -421,113 +420,40 @@ public:
 
 ---
 
-## 10. `CameraSession`（`camera_session.h`）
-
-### 10.1 类型
+## 10. `CameraManager`（`camera_manager.h`）
 
 ```cpp
-using FrameCallback = std::function<void(int channel, Frame frame)>;
-using StateCallback = std::function<void(int channel,
-                                          ChannelState state,
-                                          const Error &error)>;
-```
-
-- `channel == -1` 表示会话级错误。
-
-### 10.2 `Config`
-
-```cpp
-struct Config {
-    int channelCount = 8;
-    std::vector<std::string> deviceOverride;
-    int width = 1280;
-    int height = 720;
-    BufferMode bufferMode = BufferMode::Auto;
-    int bufferCount = 4;
-    bool configureSensorFormat = true;
-
-    bool isValid() const noexcept;
-};
-```
-
-| 字段 | 默认 | 说明 |
-| --- | --- | --- |
-| `channelCount` | 8 | 通道数，必须 > 0 |
-| `deviceOverride` | 空 | 显式设备列表；空表示自动分配 |
-| `width` / `height` | 1280×720 | 采集尺寸 |
-| `bufferMode` | `Auto` | 缓冲模式 |
-| `bufferCount` | 4 | 每通道缓冲数，>= 2 |
-| `configureSensorFormat` | `true` | 是否调用 `media-ctl` 配置 sensor |
-
-### 10.3 方法
-
-```cpp
-class V4L_CAM_API CameraSession {
+class V4L_CAM_API CameraManager {
 public:
-    CameraSession();
-    ~CameraSession();
+    struct Config {
+        CaptureConfig capture;
+        bool configureSensorFormat = true;
+    };
+    using FrameCallback = std::function<void(Frame frame)>;
+    using ErrorCallback = std::function<void(const Error &error)>;
 
-    CameraSession(const CameraSession &) = delete;
-    CameraSession &operator=(const CameraSession &) = delete;
-
-    void setConfig(const Config &config);
-    Config config() const;
-
-    void refreshDevices();
-    std::vector<DeviceInfo> devices() const;
-
+    explicit CameraManager(int index);
+    CameraManager(int index, const std::vector<DeviceInfo> &devices);
+    ~CameraManager();
+    static std::vector<DeviceInfo> devices(const std::vector<std::string> &paths = {});
+    int index() const noexcept;
+    const DeviceInfo &device() const noexcept;
     bool start();
+    bool start(const Config &config);
     void stop();
-    bool isRunning() const;
-
-    bool setResolution(int width, int height);
-
-    int channelCount() const;
-    int assignedChannelCount() const;
-    std::string channelDevice(int channel) const;
-    ChannelStats stats(int channel) const;
-    int minFramesCaptured() const;
-
+    bool isRunning() const noexcept;
+    ChannelStats stats() const;
     void setFrameCallback(FrameCallback callback);
-    void setStateCallback(StateCallback callback);
+    void setErrorCallback(ErrorCallback callback);
 };
 ```
 
-| 接口 | 返回 | 阻塞 | 说明 |
-| --- | --- | --- | --- |
-| `setConfig(config)` | 无 | 否 | 设置配置；建议停止时调用 |
-| `config()` | 配置副本 | 否 | 读取当前配置 |
-| `refreshDevices()` | 无 | 是 | 重新发现设备并重算通道分配；运行中不重算 |
-| `devices()` | 设备列表 | 首次是 | 返回缓存；首次调用触发发现 |
-| `start()` | 是否至少一路启动 | 是 | 配置 sensor 后启动所有已分配通道 |
-| `stop()` | 无 | 是 | 停止所有通道并等待线程退出 |
-| `isRunning()` | 会话是否处于启动状态 | 否 | `stop()` 前保持 true |
-| `setResolution(w, h)` | 成功/失败 | 运行中是 | 运行中停止→重配 sensor→重启；停止时只更新配置 |
-| `channelCount()` | 配置通道数 | 否 | — |
-| `assignedChannelCount()` | 已分配设备数 | 否 | — |
-| `channelDevice(ch)` | 节点路径 | 首次可能阻塞 | 无效通道返回空串 |
-| `stats(ch)` | `ChannelStats` | 否 | 无效通道返回默认值 |
-| `minFramesCaptured()` | 最小帧数 | 否 | 只统计已分配通道 |
-| `setFrameCallback(cb)` | 无 | 否 | 单消费者；替换旧回调 |
-| `setStateCallback(cb)` | 无 | 否 | 单消费者；替换旧回调 |
-
-行为细节：
-
-- `start()`：如果已经在运行，直接返回 `true`。
-- 自动分配只使用 `DeviceInfo::isUsable()` 为 true 的节点，按节点编号升序。
-- 显式 `deviceOverride` 按给定顺序分配；没有 sensor 信息的节点会跳过 sensor 配置。
-- sensor 配置失败时整个 `start()` 返回 `false`，所有已分配通道状态置为 `Error`。
-- 单个通道启动失败不会阻止其他通道启动；只要有一路成功，`start()` 返回 `true`。
-- `stop()` 幂等；内部会先置 `running = false`，再逐个停止源。
-- `setResolution()` 参数非法返回 `false`；尺寸未变化返回 `true`。
-- `stats().frames` 包含未交付给消费者的帧；`dropped` 表示未交付数量。
-
-线程约束：
-
-- `start/stop/setResolution/setConfig/refreshDevices` 内部串行化，但禁止在回调中调用。
-- 帧回调在对应通道的采集线程执行。
-- 状态回调可能在采集线程或调用 `start/stop` 的线程执行。
-- 回调中禁止再次调用 session 的接口（本实现不可重入）。
+- `index` 从 0 开始，索引定位的是列表位置，不是 `/dev/videoN` 的 N。无效索引在 `start()` 时报告错误。
+- `devices()` 会重新发现设备，只返回 `isUsable()` 为 true 的节点，按视频节点编号升序。`devices(paths)` 保留给定路径和顺序，并补充能找到的拓扑信息。
+- 传入已有设备列表可省去重复发现。构造函数复制选中的 `DeviceInfo`，后续启停不会重新选择。
+- `start(config)` 只启动本实例；已在运行时返回 `true`。切换配置需先 `stop()`；`stop()` 等待本路采集线程退出。
+- 自动配置的多个实例共享同一上游 pad 时复用相同格式；不同格式会在启动时返回 `FormatUnsupported`。
+- `stats().channel` 为选中的索引；`stats().lastError` 记录本路最近的错误。每个实例可设置一个帧回调和一个错误回调。
 
 ---
 
@@ -541,7 +467,7 @@ public:
     explicit CameraGridView(QWidget *parent = nullptr);
     ~CameraGridView() override;
 
-    void setSession(CameraSession *session);
+    void submitFrame(int cell, Frame frame);
     void setGrid(int columns, int rows);
 
     int columns() const;
@@ -555,7 +481,7 @@ public:
 | 接口 | 说明 |
 | --- | --- |
 | `CameraGridView(parent)` | 默认网格 4×2 |
-| `setSession(session)` | 绑定 session；`nullptr` 表示解绑 |
+| `submitFrame(cell, frame)` | 向指定格子提交帧；从 0 开始，线程安全 |
 | `setGrid(cols, rows)` | 设置网格；参数 `< 1` 时忽略 |
 | `columns()` / `rows()` | 当前网格 |
 | `channelCount()` | `columns * rows` |
@@ -563,39 +489,16 @@ public:
 
 约束：
 
-- `setSession()` 会占用 session 唯一的 frame callback；不要同时安装其他消费者。
-- session 必须比 widget 活得久，或先 `setSession(nullptr)`。
-- `clear()` 应在 GUI 线程调用。
+- 应用负责设置帧回调和网格位置。销毁控件前应停止提交；停流前在 GUI 线程 `clear()`，释放缓存的零拷贝帧。
 - 每个通道保留最新一帧；零拷贝模式下会占用一个驱动 buffer。
 - `initializeGL()` / `paintGL()` 为 Qt 重写接口，使用方不要直接调用。
 
 ---
 
-## 12. `QtSessionAdapter`（`qt_session_adapter.h`，widgets）
+## 12. Qt 错误通知
 
-```cpp
-class V4L_CAM_API QtSessionAdapter : public QObject {
-    Q_OBJECT
-public:
-    explicit QtSessionAdapter(CameraSession *session, QObject *parent = nullptr);
-    ~QtSessionAdapter() override;
-
-signals:
-    void channelStateChanged(int channel, int state, const QString &message);
-};
-```
-
-| 成员 | 说明 |
-| --- | --- |
-| 构造函数 | 接管 `session` 的 state callback |
-| `channelStateChanged` | `state` 为 `ChannelState` 的整数值；`channel == -1` 为会话级错误 |
-| 析构函数 | 解除 callback 并拒绝后续投递 |
-
-约束：
-
-- 信号在 adapter 所属线程（通常是 GUI 线程）发出。
-- 使用 adapter 后，不要再给同一 session 设置自定义 state callback（会覆盖）。
-- adapter 可以带 QObject parent；也可以单独持有，但建议与 session 生命周期对齐。
+`CameraManager::ErrorCallback` 可能在采集线程触发。应用可以用 `QMetaObject::invokeMethod` 和
+`Qt::QueuedConnection` 把更新界面的操作投递给 GUI 线程。
 
 ---
 
@@ -605,16 +508,16 @@ signals:
 | --- | --- |
 | `VideoSource::FrameCallback` | 该 source 的采集线程 |
 | `VideoSource::ErrorCallback` | 采集线程或调用 `start()` 的线程 |
-| `CameraSession::FrameCallback` | 对应通道的采集线程 |
-| `CameraSession::StateCallback` | 采集线程或调用 `start/stop/setResolution` 的线程 |
+| `CameraManager::FrameCallback` | 本路采集线程 |
+| `CameraManager::ErrorCallback` | 采集线程或调用 `start()` 的线程 |
+| `CameraGridView::submitFrame` | 可从采集线程调用 |
 | `CameraGridView::paintGL` | Qt GUI 线程 |
-| `QtSessionAdapter::channelStateChanged` | adapter 所属线程 |
-| `start/stop/setResolution/setConfig/refreshDevices` | 任一单一线程，内部串行化 |
+| `start/stop` | 每个实例内串行化 |
 
 数据竞争说明：
 
 - `Frame` 句柄可以跨线程拷贝/销毁；引用的图像数据只读。
-- `CameraSession` / `VideoSource` 的查询接口（stats、状态、设备）内部加锁。
+- `CameraManager` / `VideoSource` 的统计和运行状态可以跨线程查询。
 - 回调中不得调用会改变生命周期的接口。
 
 ---
@@ -623,7 +526,7 @@ signals:
 
 | 场景 | 表现 |
 | --- | --- |
-| 配置非法 | `start()` 返回 `false`；状态回调 `channel=-1, Error` |
+| 配置非法或索引为负 | `start()` 返回 `false`；错误回调 `InvalidArgument` |
 | 无可用设备 | `start()` 返回 `false`；`DeviceNotFound` |
 | `media-ctl` 缺失/失败 | `start()` 返回 `false`；`MediaCtlFailed`，message 为 stderr |
 | 设备被占用 | `DeviceOpenFailed` 或 `MediaCtlFailed`（busy） |
@@ -642,11 +545,8 @@ signals:
 | `CaptureConfig` | `width × height` | 1280×720 |
 | `CaptureConfig` | `bufferMode` | `Auto` |
 | `CaptureConfig` | `bufferCount` | 4 |
-| `CameraSession::Config` | `channelCount` | 8 |
-| `CameraSession::Config` | `width × height` | 1280×720 |
-| `CameraSession::Config` | `bufferMode` | `Auto` |
-| `CameraSession::Config` | `bufferCount` | 4 |
-| `CameraSession::Config` | `configureSensorFormat` | `true` |
+| `CameraManager::Config` | `capture` | `CaptureConfig` 默认值 |
+| `CameraManager::Config` | `configureSensorFormat` | `true` |
 | `CameraGridView` | 网格 | 4×2 |
 
 ---
@@ -658,7 +558,7 @@ signals:
 - core 使用 C++17 标准库类型，跨编译器/标准库版本不保证二进制兼容。
 - widgets 的 ABI 与 Qt 5.15 绑定。
 - 当前不提供稳定 C ABI；如需跨语言调用，需要额外的 C/JNI 包装层。
-- `find_package(V4lCam 1.0)` 使用 `SameMajorVersion` 兼容策略。
+- `find_package(V4lCam 2.0)` 使用 `SameMajorVersion` 兼容策略。
 
 ---
 
@@ -679,17 +579,13 @@ v4l::camera::Frame::{isValid,width,height,stride,data,dmaBufFd,
 v4l::camera::VideoSource::{start,stop,isRunning,width,height,
                                isZeroCopy,streamGeneration,stats,
                                setFrameCallback,setErrorCallback}
-v4l::camera::CameraSession::{setConfig,config,refreshDevices,devices,
-                                 start,stop,isRunning,setResolution,
-                                 channelCount,assignedChannelCount,
-                                 channelDevice,stats,minFramesCaptured,
-                                 setFrameCallback,setStateCallback}
+v4l::camera::CameraManager::{devices,index,device,start,stop,isRunning,stats,
+                            setFrameCallback,setErrorCallback}
 ```
 
 ### widgets
 
 ```text
-v4l::camera::CameraGridView::{setSession,setGrid,columns,rows,
+v4l::camera::CameraGridView::{submitFrame,setGrid,columns,rows,
                                   channelCount,clear}
-v4l::camera::QtSessionAdapter::channelStateChanged
 ```

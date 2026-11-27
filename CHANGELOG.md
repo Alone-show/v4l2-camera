@@ -1,5 +1,11 @@
 # 更新日志
 
+## 2.0.0
+
+- `CameraManager(index)` 替换 `CameraSession`；一个实例管理一路采集，可独立启停。
+- Qt 预览改用 `CameraGridView::submitFrame(cell, frame)`，由应用决定相机和网格位置的对应关系。
+- 这是 API/ABI 不兼容变更，Linux 共享库 SONAME 升为 `.so.2`。
+
 ## 1.0.0
 
 首个 SDK 版本。

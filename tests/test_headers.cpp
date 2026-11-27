@@ -1,7 +1,7 @@
 // Compile-only check: the public core headers must build in a plain C++17
 // translation unit and must not require Qt.
 
-#include "v4l/camera/camera_session.h"
+#include "v4l/camera/camera_manager.h"
 #include "v4l/camera/device_enumerator.h"
 #include "v4l/camera/frame.h"
 #include "v4l/camera/log.h"
@@ -31,16 +31,9 @@ int main()
         return 1;
     }
 
-    v4l::camera::CameraSession session;
-    v4l::camera::CameraSession::Config config;
-    config.channelCount = 2;
-    if (!config.isValid()) {
-        std::fprintf(stderr, "default config should be valid\n");
-        return 1;
-    }
-    config.channelCount = 0;
-    if (config.isValid()) {
-        std::fprintf(stderr, "zero channels should be invalid\n");
+    v4l::camera::CameraManager::Config config;
+    if (!config.capture.isValid() || !config.configureSensorFormat) {
+        std::fprintf(stderr, "unexpected camera defaults\n");
         return 1;
     }
 

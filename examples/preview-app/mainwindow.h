@@ -8,12 +8,13 @@
 #include <QVector>
 
 #include <memory>
+#include <mutex>
+#include <vector>
 
 namespace v4l {
 namespace camera {
-class CameraSession;
+class CameraManager;
 class CameraGridView;
-class QtSessionAdapter;
 } // namespace camera
 } // namespace v4l
 
@@ -46,7 +47,8 @@ protected:
 
 private:
     void buildLayout();
-    void populateDevices();
+    void populateDevices(const QStringList &paths = {});
+    bool anyCameraRunning() const;
     void startPreview();
     void stopPreview();
     void setResolution(int width, int height);
@@ -57,7 +59,6 @@ private:
 
     v4l::camera::CameraGridView *m_grid;
     QVector<QLabel *> m_captions;
-    QVector<QString> m_channelDevices;
 
     QLabel *m_status;
     QPushButton *m_startButton;
@@ -67,8 +68,10 @@ private:
     QButtonGroup *m_resGroup;
     QTimer *m_captionTimer;
 
-    std::unique_ptr<v4l::camera::CameraSession> m_session;
-    std::unique_ptr<v4l::camera::QtSessionAdapter> m_adapter;
+    std::vector<std::unique_ptr<v4l::camera::CameraManager>> m_cameras;
+    std::mutex m_frameDeliveryMutex;
+    bool m_deliverFrames = false;
+    bool m_headless = false;
 
     int m_previewWidth = 1280;
     int m_previewHeight = 720;

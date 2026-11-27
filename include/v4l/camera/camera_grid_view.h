@@ -17,9 +17,7 @@ class QOpenGLShaderProgram;
 namespace v4l {
 namespace camera {
 
-class CameraSession;
-
-// OpenGL preview widget for a CameraSession.
+// OpenGL preview widget for frames supplied by the application.
 //
 // The widget only renders frames; capture and orchestration stay in the core
 // library. Frames arrive on the capture thread and are drawn on the GUI thread
@@ -32,16 +30,17 @@ public:
     explicit CameraGridView(QWidget *parent = nullptr);
     ~CameraGridView() override;
 
-    // The session must outlive the widget, or be detached with setSession(nullptr)
-    // before it is destroyed.
-    void setSession(CameraSession *session);
+    // Thread-safe. The caller must stop submitting before destroying the widget.
+    // The cell number is independent of the capture device index.
+    void submitFrame(int cell, Frame frame);
 
     void setGrid(int columns, int rows);
     int columns() const { return m_columns; }
     int rows() const { return m_rows; }
     int channelCount() const { return m_columns * m_rows; }
 
-    // Drops all pending frames and releases cached GL resources.
+    // GUI thread only. Stop submitting frames before clearing the widget to
+    // release zero-copy buffers ahead of stopping their capture sources.
     void clear();
 
 protected:
@@ -51,7 +50,6 @@ protected:
 private:
     struct ChannelGl;
 
-    void onFrame(int channel, Frame frame);
     void scheduleUpdate();
     void syncChannels();
     void ensureCpuTextures(ChannelGl &channel, const Frame &frame);
@@ -59,7 +57,6 @@ private:
     void destroyChannelGl(ChannelGl &channel);
     void resetGlResources();
 
-    CameraSession *m_session = nullptr;
     int m_columns = 4;
     int m_rows = 2;
 
@@ -71,7 +68,6 @@ private:
     QOpenGLShaderProgram *m_programCpu = nullptr;
     QOpenGLShaderProgram *m_programExt = nullptr;
     std::atomic_bool m_updateQueued{false};
-    std::atomic_bool m_glReset{false};
 
     void *m_eglDisplay = nullptr;
     void *m_createImage = nullptr;

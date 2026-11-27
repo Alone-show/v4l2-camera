@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(v4l-cam VERSION 1.0.0 LANGUAGES CXX)
+project(v4l-cam VERSION 2.0.0 LANGUAGES CXX)
 
 option(V4L_CAM_BUILD_WIDGETS "Build the Qt OpenGL preview widget library" ON)
 option(V4L_CAM_BUILD_EXAMPLES "Build the SDK examples" ON)
@@ -27,7 +27,7 @@ set(V4L_CAM_CORE_SOURCES
     src/core/sensor_configurator.cpp
     src/core/frame.cpp
     src/core/video_source.cpp
-    src/core/camera_session.cpp
+    src/core/camera_manager.cpp
 )
 
 add_library(v4l-cam-core ${V4L_CAM_CORE_SOURCES})
@@ -46,7 +46,7 @@ target_link_libraries(v4l-cam-core PUBLIC Threads::Threads)
 
 set_target_properties(v4l-cam-core PROPERTIES
     VERSION ${PROJECT_VERSION}
-    SOVERSION 1
+    SOVERSION ${PROJECT_VERSION_MAJOR}
     EXPORT_NAME Core
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
@@ -114,11 +114,9 @@ if(V4L_CAM_BUILD_WIDGETS)
 
     set(V4L_CAM_WIDGETS_HEADERS
         include/v4l/camera/camera_grid_view.h
-        include/v4l/camera/qt_session_adapter.h
     )
     set(V4L_CAM_WIDGETS_SOURCES
         src/widgets/camera_grid_view.cpp
-        src/widgets/qt_session_adapter.cpp
     )
 
     foreach(header ${V4L_CAM_WIDGETS_HEADERS})
@@ -163,7 +161,7 @@ if(V4L_CAM_BUILD_WIDGETS)
 
     set_target_properties(v4l-cam-widgets PROPERTIES
         VERSION ${PROJECT_VERSION}
-        SOVERSION 1
+        SOVERSION ${PROJECT_VERSION_MAJOR}
         EXPORT_NAME Widgets
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON
@@ -290,9 +288,17 @@ if(V4L_CAM_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
     target_link_libraries(v4l-cam-test-headers PRIVATE v4l-cam-core)
     add_test(NAME headers COMMAND v4l-cam-test-headers)
 
-    add_executable(v4l-cam-test-session tests/test_session.cpp)
-    target_link_libraries(v4l-cam-test-session PRIVATE v4l-cam-core)
-    add_test(NAME session COMMAND v4l-cam-test-session)
+    add_executable(v4l-cam-test-camera-manager tests/test_camera_manager.cpp)
+    target_link_libraries(v4l-cam-test-camera-manager PRIVATE v4l-cam-core)
+    add_test(NAME camera-manager COMMAND v4l-cam-test-camera-manager)
+
+    add_executable(v4l-cam-test-camera-manager-lifecycle
+        tests/test_camera_manager_lifecycle.cpp
+        src/core/camera_manager.cpp
+    )
+    target_include_directories(v4l-cam-test-camera-manager-lifecycle PRIVATE include)
+    target_link_libraries(v4l-cam-test-camera-manager-lifecycle PRIVATE Threads::Threads)
+    add_test(NAME camera-manager-lifecycle COMMAND v4l-cam-test-camera-manager-lifecycle)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -308,11 +314,10 @@ install(TARGETS ${V4L_CAM_INSTALL_TARGETS}
 )
 
 if(V4L_CAM_BUILD_WIDGETS)
-    install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    install(DIRECTORY include/v4l DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 else()
     install(DIRECTORY include/v4l DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
         PATTERN "camera_grid_view.h" EXCLUDE
-        PATTERN "qt_session_adapter.h" EXCLUDE
     )
 endif()
 
